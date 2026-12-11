@@ -1,0 +1,319 @@
+import { createEffect, createMemo, createSignal, Index, onCleanup } from 'solid-js';
+import { render } from 'solid-js/web';
+import { createProviderGroup } from 'zebar';
+
+const providers = createProviderGroup({
+  network: { type: 'network', refreshInterval: 1000 },
+  glazewm: { type: 'glazewm' },
+  cpu: { type: 'cpu' },
+  date: { type: 'date', formatting: 'EEE d MMM t' },
+  battery: { type: 'battery' },
+  memory: { type: 'memory' },
+  systray: { type: 'systray' },
+});
+
+function formatNetworkRate(bytesPerSecond) {
+  if (!Number.isFinite(bytesPerSecond)) return '—';
+
+  const mbps = bytesPerSecond * 8 / 1_000_000;
+  if (mbps >= 1000) return `${(mbps / 1000).toFixed(1)} Gbps`;
+  if (mbps >= 1 || mbps === 0) return `${mbps.toFixed(1)} Mbps`;
+  return `${Math.round(mbps * 1000)} kbps`;
+}
+
+function getNetworkDetails({ defaultInterface, defaultGateway, interfaces = [] }) {
+  const adapters = new Map(interfaces.map(adapter => [adapter.name, adapter]));
+  if (defaultInterface && !adapters.has(defaultInterface.name)) {
+    adapters.set(defaultInterface.name, defaultInterface);
+  }
+
+  const details = [];
+  for (const adapter of adapters.values()) {
+    const type = adapter.type ?? adapter.interfaceType;
+    const isDefault = defaultInterface
+      ? adapter.name === defaultInterface.name
+      : adapter.isDefault;
+    const ipv4 = adapter.ipv4Addresses?.join(', ');
+    const ipv6 = adapter.ipv6Addresses?.join(', ');
+    if (!isDefault && !ipv4 && !ipv6) continue;
+
+    const name = adapter.friendlyName || adapter.name;
+    const connection = type === 'wifi' ? 'Wi-Fi' : type === 'ethernet' ? 'Ethernet' : null;
+    const heading = connection && connection !== name ? `${connection} · ${name}` : name;
+    const wifi = isDefault && type === 'wifi' ? defaultGateway : null;
+    const lines = [
+      isDefault ? `${heading} (default)` : heading,
+      wifi?.ssid && `Network ${wifi.ssid}`,
+      Number.isFinite(wifi?.signalStrength) && `Signal ${wifi.signalStrength}%`,
+      ipv4 && `IPv4 ${ipv4}`,
+      ipv6 && `IPv6 ${ipv6}`,
+    ];
+    details.push({
+      order: (connection ? 0 : 2) + (isDefault ? 0 : 1),
+      text: lines.filter(Boolean).join('\n'),
+    });
+  }
+
+  return details.sort((a, b) => a.order - b.order).map(adapter => adapter.text).join('\n\n')
+    || 'No network adapter details available';
+}
+
+function getMemoryDetails({ usage, usedMemory, totalMemory }) {
+  const gibibyte = 1024 ** 3;
+  const lines = [`RAM ${Math.round(usage)}%`];
+  if (Number.isFinite(usedMemory) && Number.isFinite(totalMemory) && totalMemory > 0) {
+    lines.push(`${(usedMemory / gibibyte).toFixed(1)} / ${(totalMemory / gibibyte).toFixed(1)} GiB used`);
+  }
+  return lines.join('\n');
+}
+
+function getCpuDetails({ usage, physicalCoreCount, logicalCoreCount }) {
+  return [
+    `CPU ${Math.round(usage)}%`,
+    physicalCoreCount > 0 && `Physical cores ${physicalCoreCount}`,
+    logicalCoreCount > 0 && `Logical processors ${logicalCoreCount}`,
+  ].filter(Boolean).join('\n');
+}
+
+function getBatteryDetails(percent, battery) {
+  const state = {
+    charging: 'Charging',
+    discharging: 'Discharging',
+    full: 'Fully charged',
+    empty: 'Empty',
+  }[battery?.state];
+  const health = battery?.healthPercent;
+  return [
+    `Battery ${Math.round(percent)}%`,
+    state,
+    Number.isFinite(health) && health > 0 && `Health ${Math.round(health)}%`,
+  ].filter(Boolean).join('\n');
+}
+
+function App() {
+  const [output, setOutput] = createSignal(providers.outputMap);
+  const [webBatteryPercent, setWebBatteryPercent] = createSignal(null);
+  const [isTrayOpen, setIsTrayOpen] = createSignal(false);
+  const glazewm = createMemo(() => output().glazewm);
+  const systray = createMemo(() => output().systray);
+  const memory = createMemo(() => output().memory);
+  const cpu = createMemo(() => output().cpu);
+  const network = createMemo(() => output().network);
+  const battery = createMemo(() => output().battery);
+  const date = createMemo(() => output().date ?? providers.raw.date.output);
+  const hasZebarBattery = createMemo(() => Number.isFinite(battery()?.chargePercent));
+  const batteryPercent = () => hasZebarBattery() ? battery().chargePercent : webBatteryPercent();
+
+  providers.onOutput(setOutput);
+  onCleanup(() => void providers.stopAll());
+
+  createEffect(() => {
+    if (hasZebarBattery() || typeof navigator.getBattery !== 'function') return;
+
+    let active = true;
+    let battery;
+    function updateBatteryLevel() {
+      setWebBatteryPercent(battery.level * 100);
+    }
+
+    navigator.getBattery().then(manager => {
+      if (!active) return;
+      battery = manager;
+      updateBatteryLevel();
+      battery.addEventListener('levelchange', updateBatteryLevel);
+    }).catch(() => {
+      if (active) setWebBatteryPercent(null);
+    });
+
+    onCleanup(() => {
+      active = false;
+      battery?.removeEventListener('levelchange', updateBatteryLevel);
+    });
+  });
+
+  // Get icon to show for current network status.
+  function getNetworkIcon(networkOutput) {
+    const adapter = networkOutput.defaultInterface;
+    switch (adapter?.type ?? adapter?.interfaceType) {
+      case 'ethernet':
+        return 'nf-md-ethernet_cable';
+      case 'proprietary_virtual':
+        return 'nf-md-shield_lock_outline';
+      case 'wifi': {
+        const signal = networkOutput.defaultGateway?.signalStrength;
+        if (signal >= 80) return 'nf-md-wifi_strength_4';
+        if (signal >= 65) return 'nf-md-wifi_strength_3';
+        if (signal >= 40) return 'nf-md-wifi_strength_2';
+        if (signal >= 25) return 'nf-md-wifi_strength_1';
+        return 'nf-md-wifi_strength_outline';
+      }
+      default:
+        return 'nf-md-wifi_strength_off_outline';
+    }
+  }
+
+  // Get icon to show for how much of the battery is charged.
+  function getBatteryIcon(chargePercent) {
+    if (chargePercent > 90) return 'nf-fa-battery_4';
+    if (chargePercent > 70) return 'nf-fa-battery_3';
+    if (chargePercent > 40) return 'nf-fa-battery_2';
+    if (chargePercent > 20) return 'nf-fa-battery_1';
+    return 'nf-fa-battery_0';
+  }
+
+  return (
+    <div class="app">
+      <div class="left">
+        <i class="logo nf nf-fa-windows" aria-hidden="true"></i>
+        {glazewm() && (
+          <button
+            type="button"
+            class={`tiling-direction nf ${
+              glazewm().tilingDirection === 'horizontal'
+                ? 'nf-md-swap_horizontal'
+                : 'nf-md-swap_vertical'
+            }`}
+            title={`Tiling direction: ${glazewm().tilingDirection}`}
+            aria-label="Toggle tiling direction"
+            onClick={() =>
+              glazewm().runCommand('toggle-tiling-direction')
+            }
+          ></button>
+        )}
+        {glazewm() && (
+          <div class="workspaces">
+            <Index each={glazewm().currentWorkspaces}>{workspace => (
+              <button
+                type="button"
+                class={`workspace ${workspace().hasFocus && 'focused'} ${workspace().isDisplayed && 'displayed'}`}
+                aria-current={workspace().hasFocus ? 'true' : undefined}
+                onClick={() =>
+                  glazewm().runCommand(
+                    `focus --workspace ${workspace().name}`,
+                  )
+                }
+              >
+                {workspace().displayName ?? workspace().name}
+              </button>
+            )}</Index>
+          </div>
+        )}
+        {systray()?.icons.length > 0 && (
+          <div class="systray">
+            <button
+              type="button"
+              class="tray-toggle"
+              aria-label="System tray"
+              aria-controls="tray-icons"
+              aria-expanded={isTrayOpen()}
+              title={isTrayOpen() ? 'Hide system tray' : 'Show system tray'}
+              onClick={() => setIsTrayOpen(open => !open)}
+            >
+              <span class="tray-chevron" aria-hidden="true"></span>
+            </button>
+            <div class="tray-icons" id="tray-icons" hidden={!isTrayOpen()}>
+              <Index each={systray().icons}>{icon => (
+                <button
+                  type="button"
+                  class="tray-button"
+                  aria-label={icon().tooltip || 'Tray icon'}
+                  title={icon().tooltip}
+                  onClick={() => systray().onLeftClick(icon().id)}
+                  onContextMenu={event => {
+                    event.preventDefault();
+                    systray().onRightClick(icon().id);
+                  }}
+                >
+                  <img src={icon().iconUrl} alt="" class="tray-icon" />
+                </button>
+              )}</Index>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div class="center">{date()?.formatted}</div>
+
+      <div class="right">
+        {glazewm() && (
+          <>
+            {glazewm().isPaused && (
+              <button
+                class="paused-button"
+                onClick={() =>
+                  glazewm().runCommand('wm-toggle-pause')
+                }
+              >
+                PAUSED
+              </button>
+            )}
+            <Index each={glazewm().bindingModes}>{bindingMode => (
+              <button
+                class="binding-mode"
+                onClick={() =>
+                  glazewm().runCommand(
+                    `wm-disable-binding-mode --name ${bindingMode().name}`,
+                  )
+                }
+              >
+                {bindingMode().displayName ?? bindingMode().name}
+              </button>
+            )}</Index>
+          </>
+        )}
+
+        {memory() && (
+          <div class="memory stat" title={getMemoryDetails(memory())}>
+            <i class="nf nf-fae-chip"></i>
+            <span class="stat-value">{Math.round(memory().usage)}%</span>
+          </div>
+        )}
+
+        {cpu() && (
+          <div class="cpu stat" title={getCpuDetails(cpu())}>
+            <i class="nf nf-oct-cpu"></i>
+
+            {/* Change the text color if the CPU usage is high. */}
+            <span
+              class={cpu().usage > 85 ? 'stat-value high-usage' : 'stat-value'}
+            >
+              {Math.round(cpu().usage)}%
+            </span>
+          </div>
+        )}
+
+        {network() && (
+          <div class="network" title={getNetworkDetails(network())}>
+            <i class={`nf ${getNetworkIcon(network())}`}></i>
+            <div class="network-rates">
+              <span class="network-rate">
+                <span class="network-label">DL</span>
+                <span>{formatNetworkRate(network().traffic?.received?.bytes)}</span>
+              </span>
+              <span class="network-rate">
+                <span class="network-label">UL</span>
+                <span>{formatNetworkRate(network().traffic?.transmitted?.bytes)}</span>
+              </span>
+            </div>
+          </div>
+        )}
+
+        {Number.isFinite(batteryPercent()) && (
+          <div
+            class="battery stat"
+            title={getBatteryDetails(batteryPercent(), hasZebarBattery() ? battery() : null)}
+          >
+            {/* Show icon for whether battery is charging. */}
+            {hasZebarBattery() && battery().isCharging && (
+              <i class="nf nf-md-power_plug charging-icon"></i>
+            )}
+            <i class={`nf ${getBatteryIcon(batteryPercent())}`}></i>
+            <span class="stat-value">{Math.round(batteryPercent())}%</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+render(() => <App />, document.getElementById('root'));

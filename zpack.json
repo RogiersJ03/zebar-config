@@ -9,13 +9,13 @@
   "widgets": [
     {
       "name": "glazewm",
-      "htmlPath": "./glazewm.html",
+      "htmlPath": "./dist/glazewm.html",
       "zOrder": "normal",
       "shownInTaskbar": false,
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["*.html", "*.css"],
+      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []

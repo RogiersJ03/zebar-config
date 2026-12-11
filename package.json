@@ -1,0 +1,17 @@
+{
+  "name": "rogiersj-zebar-pack",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build --configLoader native"
+  },
+  "dependencies": {
+    "solid-js": "1.9.20",
+    "zebar": "3.3.1"
+  },
+  "devDependencies": {
+    "vite": "7.3.8",
+    "vite-plugin-solid": "2.11.12"
+  }
+}
