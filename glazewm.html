@@ -83,6 +83,38 @@
           || 'No network adapter details available';
       }
 
+      function getMemoryDetails({ usage, usedMemory, totalMemory }) {
+        const gibibyte = 1024 ** 3;
+        const lines = [`RAM ${Math.round(usage)}%`];
+        if (Number.isFinite(usedMemory) && Number.isFinite(totalMemory) && totalMemory > 0) {
+          lines.push(`${(usedMemory / gibibyte).toFixed(1)} / ${(totalMemory / gibibyte).toFixed(1)} GiB used`);
+        }
+        return lines.join('\n');
+      }
+
+      function getCpuDetails({ usage, physicalCoreCount, logicalCoreCount }) {
+        return [
+          `CPU ${Math.round(usage)}%`,
+          physicalCoreCount > 0 && `Physical cores ${physicalCoreCount}`,
+          logicalCoreCount > 0 && `Logical processors ${logicalCoreCount}`,
+        ].filter(Boolean).join('\n');
+      }
+
+      function getBatteryDetails(percent, battery) {
+        const state = {
+          charging: 'Charging',
+          discharging: 'Discharging',
+          full: 'Fully charged',
+          empty: 'Empty',
+        }[battery?.state];
+        const health = battery?.healthPercent;
+        return [
+          `Battery ${Math.round(percent)}%`,
+          state,
+          Number.isFinite(health) && health > 0 && `Health ${Math.round(health)}%`,
+        ].filter(Boolean).join('\n');
+      }
+
       function App() {
         const [output, setOutput] = useState(providers.outputMap);
         const [webBatteryPercent, setWebBatteryPercent] = useState(null);
@@ -269,6 +301,26 @@
                 </>
               )}
 
+              {output.memory && (
+                <div className="memory stat" title={getMemoryDetails(output.memory)}>
+                  <i className="nf nf-fae-chip"></i>
+                  <span className="stat-value">{Math.round(output.memory.usage)}%</span>
+                </div>
+              )}
+
+              {output.cpu && (
+                <div className="cpu stat" title={getCpuDetails(output.cpu)}>
+                  <i className="nf nf-oct-cpu"></i>
+
+                  {/* Change the text color if the CPU usage is high. */}
+                  <span
+                    className={output.cpu.usage > 85 ? 'stat-value high-usage' : 'stat-value'}
+                  >
+                    {Math.round(output.cpu.usage)}%
+                  </span>
+                </div>
+              )}
+
               {output.network && (
                 <div className="network" title={getNetworkDetails(output.network)}>
                   {getNetworkIcon(output.network)}
@@ -285,28 +337,11 @@
                 </div>
               )}
 
-              {output.memory && (
-                <div className="memory stat">
-                  <i className="nf nf-fae-chip"></i>
-                  <span className="stat-value">{Math.round(output.memory.usage)}%</span>
-                </div>
-              )}
-
-              {output.cpu && (
-                <div className="cpu stat">
-                  <i className="nf nf-oct-cpu"></i>
-
-                  {/* Change the text color if the CPU usage is high. */}
-                  <span
-                    className={output.cpu.usage > 85 ? 'stat-value high-usage' : 'stat-value'}
-                  >
-                    {Math.round(output.cpu.usage)}%
-                  </span>
-                </div>
-              )}
-
               {Number.isFinite(batteryPercent) && (
-                <div className="battery stat">
+                <div
+                  className="battery stat"
+                  title={getBatteryDetails(batteryPercent, hasZebarBattery ? output.battery : null)}
+                >
                   {/* Show icon for whether battery is charging. */}
                   {hasZebarBattery && output.battery.isCharging && (
                     <i className="nf nf-md-power_plug charging-icon"></i>
