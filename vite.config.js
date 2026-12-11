@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     license: { fileName: 'third-party-licenses.md' },
     rollupOptions: {
-      input: 'glazewm.html',
+      input: ['glazewm.html', 'calendar.html'],
     },
   },
 });

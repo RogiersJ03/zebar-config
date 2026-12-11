@@ -104,6 +104,25 @@ body,
   justify-self: center;
 }
 
+.clock {
+  padding: 3px 6px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.clock:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.clock:focus-visible {
+  outline: 1px solid #7798ff;
+  outline-offset: -1px;
+}
+
 .right {
   justify-self: end;
 }
@@ -234,6 +253,20 @@ body,
 
 .battery {
   position: relative;
+}
+
+.battery.low-battery {
+  color: #a3212a;
+}
+
+@media (prefers-color-scheme: dark) {
+  .battery.low-battery {
+    color: #ff8c82;
+  }
+}
+
+.battery.low-battery i {
+  color: inherit;
 }
 
 .battery .charging-icon {

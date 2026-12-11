@@ -1,6 +1,12 @@
+import { currentMonitor } from '@tauri-apps/api/window';
 import { createEffect, createMemo, createSignal, Index, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
-import { createProviderGroup } from 'zebar';
+import { createProviderGroup, startWidget, startWidgetPreset } from 'zebar';
+import pack from './zpack.json';
+
+const lowBatteryThreshold = 20;
+const calendarWidget = pack.widgets.find(widget => widget.name === 'calendar');
+const { name: calendarPresetName, ...calendarPlacement } = calendarWidget.presets[0];
 
 const providers = createProviderGroup({
   network: { type: 'network', refreshInterval: 1000 },
@@ -85,6 +91,7 @@ function getBatteryDetails(percent, battery) {
   const health = battery?.healthPercent;
   return [
     `Battery ${Math.round(percent)}%`,
+    percent < lowBatteryThreshold && 'Low battery',
     state,
     Number.isFinite(health) && health > 0 && `Health ${Math.round(health)}%`,
   ].filter(Boolean).join('\n');
@@ -94,6 +101,7 @@ function App() {
   const [output, setOutput] = createSignal(providers.outputMap);
   const [webBatteryPercent, setWebBatteryPercent] = createSignal(null);
   const [isTrayOpen, setIsTrayOpen] = createSignal(false);
+  const [calendarError, setCalendarError] = createSignal(false);
   const glazewm = createMemo(() => output().glazewm);
   const systray = createMemo(() => output().systray);
   const memory = createMemo(() => output().memory);
@@ -103,6 +111,29 @@ function App() {
   const date = createMemo(() => output().date ?? providers.raw.date.output);
   const hasZebarBattery = createMemo(() => Number.isFinite(battery()?.chargePercent));
   const batteryPercent = () => hasZebarBattery() ? battery().chargePercent : webBatteryPercent();
+  let calendarOpening = false;
+
+  async function openCalendar() {
+    if (calendarOpening) return;
+    calendarOpening = true;
+    setCalendarError(false);
+    try {
+      const monitor = await currentMonitor().catch(() => null);
+      if (monitor?.name) {
+        await startWidget(calendarWidget.name, {
+          ...calendarPlacement,
+          monitorSelection: { type: 'name', match: monitor.name },
+        });
+      } else {
+        await startWidgetPreset(calendarWidget.name, calendarPresetName);
+      }
+    } catch (error) {
+      setCalendarError(true);
+      console.error('Could not open the calendar.', error);
+    } finally {
+      calendarOpening = false;
+    }
+  }
 
   providers.onOutput(setOutput);
   onCleanup(() => void providers.stopAll());
@@ -232,7 +263,14 @@ function App() {
         )}
       </div>
 
-      <div class="center">{date()?.formatted}</div>
+      <button
+        type="button"
+        class="center clock"
+        title={calendarError() ? 'Could not open calendar' : 'Open calendar'}
+        onClick={openCalendar}
+      >
+        {date()?.formatted}
+      </button>
 
       <div class="right">
         {glazewm() && (
@@ -301,6 +339,7 @@ function App() {
         {Number.isFinite(batteryPercent()) && (
           <div
             class="battery stat"
+            classList={{ 'low-battery': batteryPercent() < lowBatteryThreshold }}
             title={getBatteryDetails(batteryPercent(), hasZebarBattery() ? battery() : null)}
           >
             {/* Show icon for whether battery is charging. */}
