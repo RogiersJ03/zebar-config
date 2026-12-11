@@ -26,7 +26,7 @@
       import * as zebar from 'https://esm.sh/zebar@3.0';
 
       const providers = zebar.createProviderGroup({
-        network: { type: 'network' },
+        network: { type: 'network', refreshInterval: 1000 },
         glazewm: { type: 'glazewm' },
         cpu: { type: 'cpu' },
         date: { type: 'date', formatting: 'EEE d MMM t' },
@@ -36,6 +36,52 @@
       });
 
       createRoot(document.getElementById('root')).render(<App />);
+
+      function formatNetworkRate(bytesPerSecond) {
+        if (!Number.isFinite(bytesPerSecond)) return '—';
+
+        const mbps = bytesPerSecond * 8 / 1_000_000;
+        if (mbps >= 1000) return `${(mbps / 1000).toFixed(1)} Gbps`;
+        if (mbps >= 1 || mbps === 0) return `${mbps.toFixed(1)} Mbps`;
+        return `${Math.round(mbps * 1000)} kbps`;
+      }
+
+      function getNetworkDetails({ defaultInterface, defaultGateway, interfaces = [] }) {
+        const adapters = new Map(interfaces.map(adapter => [adapter.name, adapter]));
+        if (defaultInterface && !adapters.has(defaultInterface.name)) {
+          adapters.set(defaultInterface.name, defaultInterface);
+        }
+
+        const details = [];
+        for (const adapter of adapters.values()) {
+          const type = adapter.type ?? adapter.interfaceType;
+          const isDefault = defaultInterface
+            ? adapter.name === defaultInterface.name
+            : adapter.isDefault;
+          const ipv4 = adapter.ipv4Addresses?.join(', ');
+          const ipv6 = adapter.ipv6Addresses?.join(', ');
+          if (!isDefault && !ipv4 && !ipv6) continue;
+
+          const name = adapter.friendlyName || adapter.name;
+          const connection = type === 'wifi' ? 'Wi-Fi' : type === 'ethernet' ? 'Ethernet' : null;
+          const heading = connection && connection !== name ? `${connection} · ${name}` : name;
+          const wifi = isDefault && type === 'wifi' ? defaultGateway : null;
+          const lines = [
+            isDefault ? `${heading} (default)` : heading,
+            wifi?.ssid && `Network ${wifi.ssid}`,
+            Number.isFinite(wifi?.signalStrength) && `Signal ${wifi.signalStrength}%`,
+            ipv4 && `IPv4 ${ipv4}`,
+            ipv6 && `IPv6 ${ipv6}`,
+          ];
+          details.push({
+            order: (connection ? 0 : 2) + (isDefault ? 0 : 1),
+            text: lines.filter(Boolean).join('\n'),
+          });
+        }
+
+        return details.sort((a, b) => a.order - b.order).map(adapter => adapter.text).join('\n\n')
+          || 'No network adapter details available';
+      }
 
       function App() {
         const [output, setOutput] = useState(providers.outputMap);
@@ -75,7 +121,8 @@
 
         // Get icon to show for current network status.
         function getNetworkIcon(networkOutput) {
-          switch (networkOutput.defaultInterface?.type) {
+          const adapter = networkOutput.defaultInterface;
+          switch (adapter?.type ?? adapter?.interfaceType) {
             case 'ethernet':
               return <i className="nf nf-md-ethernet_cable"></i>;
             case 'proprietary_virtual':
@@ -223,26 +270,35 @@
               )}
 
               {output.network && (
-                <div className="network">
+                <div className="network" title={getNetworkDetails(output.network)}>
                   {getNetworkIcon(output.network)}
-                  {output.network.defaultGateway?.ssid}
+                  <div className="network-rates">
+                    <span className="network-rate">
+                      <span className="network-label">DL</span>
+                      <span>{formatNetworkRate(output.network.traffic?.received?.bytes)}</span>
+                    </span>
+                    <span className="network-rate">
+                      <span className="network-label">UL</span>
+                      <span>{formatNetworkRate(output.network.traffic?.transmitted?.bytes)}</span>
+                    </span>
+                  </div>
                 </div>
               )}
 
               {output.memory && (
-                <div className="memory">
+                <div className="memory stat">
                   <i className="nf nf-fae-chip"></i>
-                  {Math.round(output.memory.usage)}%
+                  <span className="stat-value">{Math.round(output.memory.usage)}%</span>
                 </div>
               )}
 
               {output.cpu && (
-                <div className="cpu">
+                <div className="cpu stat">
                   <i className="nf nf-oct-cpu"></i>
 
                   {/* Change the text color if the CPU usage is high. */}
                   <span
-                    className={output.cpu.usage > 85 ? 'high-usage' : ''}
+                    className={output.cpu.usage > 85 ? 'stat-value high-usage' : 'stat-value'}
                   >
                     {Math.round(output.cpu.usage)}%
                   </span>
@@ -250,13 +306,13 @@
               )}
 
               {Number.isFinite(batteryPercent) && (
-                <div className="battery">
+                <div className="battery stat">
                   {/* Show icon for whether battery is charging. */}
                   {hasZebarBattery && output.battery.isCharging && (
                     <i className="nf nf-md-power_plug charging-icon"></i>
                   )}
                   {getBatteryIcon(batteryPercent)}
-                  {Math.round(batteryPercent)}%
+                  <span className="stat-value">{Math.round(batteryPercent)}%</span>
                 </div>
               )}
             </div>
