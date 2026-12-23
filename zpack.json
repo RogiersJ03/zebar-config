@@ -15,14 +15,15 @@
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1"],
+      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1", "health.ps1"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
       },
       "privileges": {
         "shellCommands": [
-          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File github\\.ps1 unread$" }
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File github\\.ps1 unread$" },
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File health\\.ps1 check$" }
         ]
       },
       "presets": [
@@ -97,6 +98,38 @@
           "name": "default",
           "anchor": "top_center",
           "offsetX": "127px",
+          "offsetY": "44px",
+          "width": "400px",
+          "height": "442px",
+          "monitorSelection": { "type": "primary" },
+          "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
+        }
+      ]
+    },
+    {
+      "name": "health",
+      "htmlPath": "./dist/health.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": ["dist/**/*", "health.ps1"],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File health\\.ps1 (check|read|save|edit)$" },
+          { "program": "rundll32", "argsRegex": "^url\\.dll,FileProtocolHandler https?://[^\\s\"]+$" }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_center",
+          "offsetX": "180px",
           "offsetY": "44px",
           "width": "400px",
           "height": "442px",

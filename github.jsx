@@ -1,7 +1,7 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { currentWidget } from 'zebar';
-import { createUnread, errorMessages, fetchAllPage, getWebUrl, openInBrowser, saveToken } from './github.js';
+import { createUnread, errorMessages, fetchAllPage, getWebUrl, saveToken } from './github.js';
+import { createPopup, openInBrowser } from './helper.js';
 
 const pageSize = 8; // Also set as `per_page` for "All" in github.ps1.
 
@@ -78,8 +78,7 @@ function Notifications() {
   const [unreadLoading, setUnreadLoading] = createSignal(false);
   const [allLoading, setAllLoading] = createSignal(false);
   const [openError, setOpenError] = createSignal(false);
-  let widget;
-  let closing = false;
+  const closePopup = createPopup();
 
   const loading = () => tab() === 'all' ? allLoading() : unreadLoading();
   const unreadPageCount = createMemo(() => Math.max(1, Math.ceil((unread().items?.length ?? 0) / pageSize)));
@@ -172,31 +171,13 @@ function Notifications() {
     }
   }
 
-  function closePopup() {
-    if (closing) return;
-    closing = true;
-    void widget.close().catch(error => {
-      closing = false;
-      console.error('Could not close the notifications.', error);
-    });
-  }
-
   onMount(() => {
-    widget = currentWidget();
-    const handleKey = event => {
-      if (event.key === 'Escape') closePopup();
-    };
-    window.addEventListener('keydown', handleKey);
-    onCleanup(() => window.removeEventListener('keydown', handleKey));
-    void widget.tauriWindow.listen('tauri://blur', closePopup)
-      .catch(error => console.error('Could not watch notifications focus.', error));
-
     // The bar already fetched the list, unless something went wrong.
     if (!unread().items || unread().error) void retryUnread();
   });
 
   return (
-    <main class="notifications" aria-label="GitHub notifications">
+    <main class="popup" aria-label="GitHub notifications">
       <header>
         <div class="tabs">
           <button type="button" aria-pressed={tab() === 'unread'} onClick={() => selectTab('unread')}>
@@ -204,7 +185,7 @@ function Notifications() {
           </button>
           <button type="button" aria-pressed={tab() === 'all'} onClick={() => selectTab('all')}>All</button>
         </div>
-        <div class="tabs">
+        <div class="buttons">
           <button
             type="button"
             title="Refresh"

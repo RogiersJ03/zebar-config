@@ -4,6 +4,7 @@
   color-scheme: light dark;
 
   --mocha-red: #f38ba8;
+  --mocha-green: #a6e3a1;
   --mocha-blue: #89b4fa;
   --mocha-lavender: #b4befe;
   --mocha-text: #cdd6f4;
@@ -24,4 +25,5 @@
   --on-accent: light-dark(white, var(--mocha-crust));
   --focus: light-dark(#7798ff, var(--mocha-lavender));
   --danger: light-dark(#a3212a, var(--mocha-red));
+  --success: light-dark(#2e7d32, var(--mocha-green));
 }

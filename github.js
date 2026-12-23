@@ -1,9 +1,6 @@
-import { invoke } from '@tauri-apps/api/core';
-import { createSignal, onCleanup } from 'solid-js';
-import { currentWidget, shellExec } from 'zebar';
+import { createShared, runScript } from './helper.js';
 
 export const refreshInterval = 60_000;
-const storageKey = 'github-unread';
 
 export const errorMessages = {
   'no-token': 'Add a GitHub token to see your notifications.',
@@ -12,17 +9,9 @@ export const errorMessages = {
   unavailable: 'Could not reach GitHub.',
 };
 
-const helperArgs = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', 'github.ps1'];
-
-function getPackPath() {
-  return currentWidget().htmlPath.replace(/[\\/]dist[\\/][^\\/]+$/, '');
-}
-
-async function runHelper(...args) {
+async function runGithub(...args) {
   try {
-    // These arguments must match the widget's `shellCommands` in zpack.json.
-    const { stdout } = await shellExec('powershell', [...helperArgs, ...args], { cwd: getPackPath() });
-    return JSON.parse(stdout);
+    return await runScript('github.ps1', args);
   } catch (error) {
     console.error('Could not run the GitHub helper.', error);
     return { error: 'unavailable' };
@@ -30,58 +19,22 @@ async function runHelper(...args) {
 }
 
 export function fetchAllPage(page) {
-  return runHelper('all', String(page));
+  return runGithub('all', String(page));
 }
 
 export async function saveToken(token) {
-  // Zebar's own `shellExec` logs its options, which would put the token in the console.
-  const { stdout } = await invoke('shell_exec', {
-    program: 'powershell',
-    args: [...helperArgs, 'save'],
-    options: { cwd: getPackPath(), env: { ZEBAR_GITHUB_TOKEN: token } },
-  });
-  if (!JSON.parse(stdout).saved) throw new Error('The GitHub helper did not save the token.');
+  const { saved } = await runScript('github.ps1', ['save'], { ZEBAR_GITHUB_TOKEN: token });
+  if (!saved) throw new Error('The GitHub helper did not save the token.');
 }
 
-function readUnread() {
-  try {
-    return JSON.parse(localStorage.getItem(storageKey)) ?? { items: null, fetchedAt: 0 };
-  } catch {
-    return { items: null, fetchedAt: 0 };
-  }
-}
-
-// The bars on every monitor and the popup share one unread list, so only one of
-// them needs to request it.
 export function createUnread() {
-  const [unread, setUnread] = createSignal(readUnread());
-
-  function handleStorage(event) {
-    if (event.key === storageKey) setUnread(readUnread());
-  }
-  window.addEventListener('storage', handleStorage);
-  onCleanup(() => window.removeEventListener('storage', handleStorage));
-
-  function refresh(maxAge = 0) {
-    return navigator.locks.request(storageKey, async () => {
-      const previous = readUnread();
-      if (Date.now() - previous.fetchedAt >= maxAge) {
-        const { items, error } = await runHelper('unread');
-        // Keep showing the last known list while GitHub is unreachable.
-        const kept = error === 'unavailable' ? previous.items : null;
-        // Threads can move between pages while they are being fetched.
-        const unique = items && [...new Map(items.map(item => [item.id, item])).values()];
-        localStorage.setItem(storageKey, JSON.stringify({
-          items: unique ?? kept,
-          error,
-          fetchedAt: Date.now(),
-        }));
-      }
-      setUnread(readUnread());
-    });
-  }
-
-  return [unread, refresh];
+  return createShared('github-unread', async previous => {
+    const { items, error } = await runGithub('unread');
+    // Threads can move between pages while they are being fetched.
+    if (items) return { items: [...new Map(items.map(item => [item.id, item])).values()] };
+    // Keep showing the last known list while GitHub is unreachable.
+    return { items: error === 'unavailable' ? previous.items : null, error };
+  });
 }
 
 // The API only gives API URLs, so work out the matching page on github.com.
@@ -95,8 +48,4 @@ export function getWebUrl({ type, url, commentUrl, repoUrl }) {
 
   const section = { Release: 'releases', Discussion: 'discussions', CheckSuite: 'actions' }[type];
   return section ? `${repoUrl}/${section}` : repoUrl;
-}
-
-export function openInBrowser(url) {
-  return shellExec('rundll32', ['url.dll,FileProtocolHandler', url]);
 }

@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, Index, onCleanup } from 'solid-
 import { render } from 'solid-js/web';
 import { createProviderGroup, startWidget, startWidgetPreset } from 'zebar';
 import { createUnread, errorMessages, refreshInterval } from './github.js';
+import { createHealth, healthErrors } from './health.js';
 import pack from './zpack.json';
 
 const lowBatteryThreshold = 20;
@@ -19,6 +20,28 @@ async function openPopup(name) {
   } else {
     await startWidgetPreset(name, presetName);
   }
+}
+
+// Returns a function to open a popup and whether that failed.
+function createOpener(name) {
+  const [failed, setFailed] = createSignal(false);
+  let opening = false;
+
+  async function open() {
+    if (opening) return;
+    opening = true;
+    setFailed(false);
+    try {
+      await openPopup(name);
+    } catch (error) {
+      setFailed(true);
+      console.error(`Could not open the ${name} popup.`, error);
+    } finally {
+      opening = false;
+    }
+  }
+
+  return [open, failed];
 }
 
 const providers = createProviderGroup({
@@ -114,7 +137,9 @@ function App() {
   const [output, setOutput] = createSignal(providers.outputMap);
   const [webBatteryPercent, setWebBatteryPercent] = createSignal(null);
   const [isTrayOpen, setIsTrayOpen] = createSignal(false);
-  const [calendarError, setCalendarError] = createSignal(false);
+  const [openCalendar, calendarError] = createOpener('calendar');
+  const [openGithub, githubError] = createOpener('github');
+  const [openHealth, healthOpenError] = createOpener('health');
   const glazewm = createMemo(() => output().glazewm);
   const systray = createMemo(() => output().systray);
   const memory = createMemo(() => output().memory);
@@ -125,9 +150,8 @@ function App() {
   const hasZebarBattery = createMemo(() => Number.isFinite(battery()?.chargePercent));
   const batteryPercent = () => hasZebarBattery() ? battery().chargePercent : webBatteryPercent();
   const [unread, refreshUnread] = createUnread();
-  const [githubError, setGithubError] = createSignal(false);
-  let calendarOpening = false;
-  let githubOpening = false;
+  const [health, refreshHealth] = createHealth();
+  const unhealthy = createMemo(() => (health().checks ?? []).filter(check => !check.healthy));
 
   // Slightly under the interval, so that a timer firing early still refreshes.
   const refreshIfStale = () => void refreshUnread(refreshInterval - 5000);
@@ -135,19 +159,11 @@ function App() {
   const refreshTimer = setInterval(refreshIfStale, refreshInterval);
   onCleanup(() => clearInterval(refreshTimer));
 
-  async function openGithub() {
-    if (githubOpening) return;
-    githubOpening = true;
-    setGithubError(false);
-    try {
-      await openPopup('github');
-    } catch (error) {
-      setGithubError(true);
-      console.error('Could not open the GitHub notifications.', error);
-    } finally {
-      githubOpening = false;
-    }
-  }
+  // The interval comes from the config file, so look often whether it has passed.
+  const checkIfDue = () => void refreshHealth((health().intervalSeconds ?? 60) * 1000);
+  checkIfDue();
+  const healthTimer = setInterval(checkIfDue, 5000);
+  onCleanup(() => clearInterval(healthTimer));
 
   function getGithubDetails() {
     if (githubError()) return 'Could not open GitHub notifications';
@@ -158,18 +174,14 @@ function App() {
     ].filter(Boolean).join('\n') || 'GitHub notifications';
   }
 
-  async function openCalendar() {
-    if (calendarOpening) return;
-    calendarOpening = true;
-    setCalendarError(false);
-    try {
-      await openPopup('calendar');
-    } catch (error) {
-      setCalendarError(true);
-      console.error('Could not open the calendar.', error);
-    } finally {
-      calendarOpening = false;
-    }
+  function getHealthDetails() {
+    if (healthOpenError()) return 'Could not open the health checks';
+    const { checks, error } = health();
+    return [
+      error && healthErrors[error],
+      ...unhealthy().map(check => `${check.name || check.url}: ${check.detail}`),
+      checks?.length > 0 && !unhealthy().length && 'All health checks passed',
+    ].filter(Boolean).join('\n') || 'Health checks';
   }
 
   providers.onOutput(setOutput);
@@ -310,19 +322,33 @@ function App() {
           {date()?.formatted}
         </button>
 
-        <button
-          type="button"
-          class="github"
-          title={getGithubDetails()}
-          aria-label={getGithubDetails()}
-          onClick={openGithub}
-        >
-          <i class="nf nf-fa-github" aria-hidden="true"></i>
-          {unread().items?.length > 0 && (
-            <span class="github-badge">{unread().items.length > 99 ? '99+' : unread().items.length}</span>
-          )}
-          {unread().error && <span class="github-error">!</span>}
-        </button>
+        <div class="widgets">
+          <button
+            type="button"
+            class="widget"
+            title={getGithubDetails()}
+            aria-label={getGithubDetails()}
+            onClick={openGithub}
+          >
+            <i class="nf nf-fa-github" aria-hidden="true"></i>
+            {unread().items?.length > 0 && (
+              <span class="badge">{unread().items.length > 99 ? '99+' : unread().items.length}</span>
+            )}
+            {unread().error && <span class="warning">!</span>}
+          </button>
+
+          <button
+            type="button"
+            class="widget"
+            title={getHealthDetails()}
+            aria-label={getHealthDetails()}
+            onClick={openHealth}
+          >
+            <i class="nf nf-md-heart_pulse" aria-hidden="true"></i>
+            {unhealthy().length > 0 && <span class="badge danger">{unhealthy().length}</span>}
+            {health().error && <span class="warning">!</span>}
+          </button>
+        </div>
       </div>
 
       <div class="right">

@@ -6,7 +6,7 @@ Zebar loads the built SolidJS bar from `dist/glazewm.html`. Click its clock to
 open the calendar, or the GitHub icon to see your notifications. The battery
 indicator changes color below 20%.
 
-After editing the bar, calendar or GitHub source, run `pnpm install` and `pnpm build`
+After editing the source, run `pnpm install` and `pnpm build`
 with Node.js 20.19+ or 22.12+, then reopen the bar in Zebar.
 
 ## GitHub notifications
@@ -39,3 +39,29 @@ outside this repository. Windows encrypts it for your account on this PC.
 
 If the token expires or is rejected, the icon shows a `!` and the popup asks for a
 new one. To remove the token, delete that file and revoke the token on GitHub.
+
+## Health checks
+
+The heart icon shows how many of your web apps and services are unhealthy, and
+no badge when everything is fine. Click it to see every check, or to add and remove
+them.
+
+The checks are saved in `%USERPROFILE%\.glzr\zebar-health-checks.json`. You can edit it
+by hand; "Edit JSON" in the popup opens it. Changes are picked up at the next check.
+
+```json
+{
+  "intervalSeconds": 60,
+  "timeoutSeconds": 10,
+  "checks": [
+    { "name": "Website", "url": "https://example.com" },
+    { "name": "Private API", "url": "https://api.example.com", "expectedStatus": 401 },
+    { "name": "Postgres", "url": "tcp://localhost:5432" }
+  ]
+}
+```
+
+- `http://` and `https://` checks pass on any 2xx status, after following redirects.
+  Set `expectedStatus` to a status, or a list like `[200, 401]`, to expect something else.
+- `tcp://host:port` checks pass when something accepts the connection.
+- `intervalSeconds` is at least 10.

@@ -1,0 +1,54 @@
+@import './popup.css';
+
+h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+footer form {
+  flex: 1;
+  margin: 6px 0 0;
+}
+
+.interval {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.target {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  height: 42px;
+  text-align: left;
+}
+
+.target:disabled {
+  opacity: 1;
+}
+
+.target i {
+  grid-row: 1 / 3;
+  color: var(--success);
+  font-size: 16px;
+}
+
+.unhealthy .target i,
+.unhealthy .details {
+  color: var(--danger);
+}
+
+.remove {
+  flex: none;
+  color: var(--muted);
+}
