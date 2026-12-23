@@ -9,6 +9,19 @@ indicator changes color below 20%.
 After editing the source, run `pnpm install` and `pnpm build`
 with Node.js 20.19+ or 22.12+, then reopen the bar in Zebar.
 
+## Platform support
+
+> [!IMPORTANT]
+> GitHub notifications and health checks only work on **Windows** for now. The rest
+> of the bar hasn't been tested on macOS or Linux.
+
+**To do, super high priority: macOS and Linux support**
+
+- [ ] Run `github.ps1` and `health.ps1`, or replacements for them, without Windows PowerShell.
+- [ ] Store the GitHub token securely without Windows' own encryption (DPAPI).
+- [ ] Open links in the browser without `rundll32`.
+- [ ] Test the whole bar on macOS and Linux.
+
 ## GitHub notifications
 
 The GitHub icon shows your unread count, refreshed every minute. Click it to
