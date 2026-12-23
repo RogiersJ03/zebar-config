@@ -103,6 +103,7 @@ while ($pending) {
         $status = [int]$job.task.Result.StatusCode
         $job.healthy = if ($job.expected) { $job.expected -contains $status } else { $status -ge 200 -and $status -lt 300 }
         $job.detail = "HTTP $status"
+        if ($job.expected -and -not $job.healthy) { $job.detail += ", expected $($job.expected -join ' or ')" }
       }
     } elseif ($job.timer.Elapsed.TotalSeconds -ge $timeout) {
       $job.timer.Stop()
@@ -119,6 +120,7 @@ $results = @(foreach ($job in $jobs) {
   [ordered]@{
     name = "$($job.check.name)"
     url = "$($job.check.url)"
+    expectedStatus = $job.expected
     healthy = [bool]$job.healthy
     detail = $job.detail
     milliseconds = [int]$job.timer.ElapsedMilliseconds

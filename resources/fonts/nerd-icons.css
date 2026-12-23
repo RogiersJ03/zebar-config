@@ -25,6 +25,7 @@
 .nf-md-check_circle::before { content: "\f05e0"; }
 .nf-md-ethernet_cable::before { content: "\f0201"; }
 .nf-md-heart_pulse::before { content: "\f05f6"; }
+.nf-md-pencil::before { content: "\f03eb"; }
 .nf-md-power_plug::before { content: "\f06a5"; }
 .nf-md-refresh::before { content: "\f0450"; }
 .nf-md-shield_lock_outline::before { content: "\f0ccc"; }

@@ -128,6 +128,10 @@ input {
   font: inherit;
 }
 
+input:disabled {
+  opacity: 50%;
+}
+
 input:focus-visible {
   outline: 1px solid var(--focus);
 }

@@ -1,38 +1,48 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { addCheck, createHealth, editConfig, healthErrors, parseAddress, removeCheck } from './health.js';
+import { addCheck, createHealth, editCheck, editConfig, healthErrors, parseAddress, parseStatus, removeCheck } from './health.js';
 import { createPopup, openInBrowser } from './helper.js';
 
-function AddForm(props) {
+// Adds a check, or edits `props.check` when that is given.
+function CheckForm(props) {
+  const { name = '', url = '', expectedStatus = [] } = props.check ?? {};
+  const [address, setAddress] = createSignal(url);
   const [error, setError] = createSignal('');
+  const isTcp = () => /^\s*tcp:/i.test(address());
   let urlInput;
   let nameInput;
+  let statusInput;
 
   onMount(() => urlInput.focus());
 
   async function submit(event) {
     event.preventDefault();
     if (props.busy) return;
-    const url = parseAddress(urlInput.value);
-    if (!url) {
+    const newUrl = parseAddress(address());
+    const newStatus = isTcp() ? undefined : parseStatus(statusInput.value);
+    if (!newUrl) {
       setError('Use a web address, or tcp://host:port.');
-    } else if (props.checks.some(check => check.url === url)) {
+    } else if (newUrl !== url && props.checks.some(check => check.url === newUrl)) {
       setError('That address is already in the list.');
+    } else if (newStatus === null) {
+      setError('Use a status like 401, or several like 200, 401.');
     } else {
       setError('');
-      const name = nameInput.value.trim() || new URL(url).host;
-      if (!await props.onAdd({ name, url })) setError('Could not save the check.');
+      const newName = nameInput.value.trim() || new URL(newUrl).host;
+      const saved = await props.onSave({ name: newName, url: newUrl, expectedStatus: newStatus });
+      if (!saved) setError('Could not save the check.');
     }
   }
 
   return (
     <form onSubmit={submit}>
-      <input ref={urlInput} aria-label="Address" autocomplete="off" spellcheck={false} placeholder="https://example.com/health or tcp://localhost:5432" />
-      <input ref={nameInput} aria-label="Name" autocomplete="off" spellcheck={false} placeholder="Name (optional)" />
+      <input ref={urlInput} value={url} onInput={event => setAddress(event.currentTarget.value)} aria-label="Address" autocomplete="off" spellcheck={false} placeholder="https://example.com/health or tcp://localhost:5432" />
+      <input ref={nameInput} value={name} aria-label="Name" autocomplete="off" spellcheck={false} placeholder="Name (optional)" />
+      <input ref={statusInput} value={expectedStatus.join(', ')} disabled={isTcp()} aria-label="Expected status" autocomplete="off" spellcheck={false} placeholder="Expected status (optional, default 200-299)" />
       <Show when={error()}><p role="alert">{error()}</p></Show>
       <div class="actions">
         <button type="button" onClick={props.onCancel}>Cancel</button>
-        <button type="submit" class="primary" disabled={props.busy}>Add</button>
+        <button type="submit" class="primary" disabled={props.busy}>{props.check ? 'Save' : 'Add'}</button>
       </div>
     </form>
   );
@@ -41,7 +51,8 @@ function AddForm(props) {
 function HealthChecks() {
   const [health, refreshHealth] = createHealth();
   const [busy, setBusy] = createSignal(false);
-  const [adding, setAdding] = createSignal(false);
+  // The open form: null, or an object with the check to edit, if any.
+  const [form, setForm] = createSignal(null);
   const [removing, setRemoving] = createSignal(null);
   const [actionError, setActionError] = createSignal('');
   const closePopup = createPopup();
@@ -71,10 +82,11 @@ function HealthChecks() {
     }
   }
 
-  async function add(check) {
-    const added = await update(() => addCheck(check));
-    if (added) setAdding(false);
-    return added;
+  async function save(changes) {
+    const original = form().check;
+    const saved = await update(() => original ? editCheck(original, changes) : addCheck(changes));
+    if (saved) setForm(null);
+    return saved;
   }
 
   async function remove(check) {
@@ -142,7 +154,17 @@ function HealthChecks() {
                 </button>
                 <button
                   type="button"
-                  class="remove"
+                  class="action"
+                  title={`Edit ${check.name || check.url}`}
+                  aria-label={`Edit ${check.name || check.url}`}
+                  disabled={busy()}
+                  onClick={() => setForm({ check })}
+                >
+                  <i class="nf nf-md-pencil" aria-hidden="true"></i>
+                </button>
+                <button
+                  type="button"
+                  class="action"
                   title={`Remove ${check.name || check.url}`}
                   aria-label={`${removing() === check ? 'Confirm removing' : 'Remove'} ${check.name || check.url}`}
                   disabled={busy()}
@@ -159,15 +181,16 @@ function HealthChecks() {
 
       <footer>
         <Show
-          when={adding()}
+          when={form()}
+          keyed
           fallback={(
             <>
               <span class="interval">{health().intervalSeconds ? `Checked every ${health().intervalSeconds} s` : ''}</span>
-              <button type="button" onClick={() => setAdding(true)}>+ Add check</button>
+              <button type="button" onClick={() => setForm({})}>+ Add check</button>
             </>
           )}
         >
-          <AddForm busy={busy()} checks={checks()} onAdd={add} onCancel={() => setAdding(false)} />
+          {({ check }) => <CheckForm check={check} busy={busy()} checks={checks()} onSave={save} onCancel={() => setForm(null)} />}
         </Show>
       </footer>
     </main>

@@ -43,8 +43,8 @@ new one. To remove the token, delete that file and revoke the token on GitHub.
 ## Health checks
 
 The heart icon shows how many of your web apps and services are unhealthy, and
-no badge when everything is fine. Click it to see every check, or to add and remove
-them.
+no badge when everything is fine. Click it to see every check, or to add, edit and
+remove them.
 
 The checks are saved in `%USERPROFILE%\.glzr\zebar-health-checks.json`. You can edit it
 by hand; "Edit JSON" in the popup opens it. Changes are picked up at the next check.
