@@ -1,11 +1,9 @@
 @import './resources/fonts/nerd-icons.css';
+@import './theme.css';
 
 :root {
-  color-scheme: light dark;
-  color: light-dark(#202536, #eef1fa);
+  color: var(--text);
   font: 12px "MesloLGS Nerd Font Mono", ui-monospace, monospace;
-  --muted: light-dark(#646f86, #a4afca);
-  --border: light-dark(#d5d9e3, #30364a);
 }
 
 body {
@@ -22,7 +20,7 @@ body {
   padding: 12px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: light-dark(#f5f6fb, #141827);
+  background: var(--popup-background);
   user-select: none;
 }
 
@@ -59,7 +57,7 @@ button:hover:not(:disabled) {
 }
 
 button:focus-visible {
-  outline: 1px solid #7798ff;
+  outline: 1px solid var(--focus);
   outline-offset: -1px;
 }
 
@@ -70,8 +68,8 @@ button:disabled {
 
 .tabs button[aria-pressed='true'],
 .primary {
-  color: white;
-  background: #3557a4;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 
 .nf-md-refresh {
@@ -122,19 +120,19 @@ input {
   width: 100%;
   height: 30px;
   padding: 0 8px;
-  color: light-dark(#202536, #eef1fa);
-  background: light-dark(white, #0d101b);
+  color: var(--text);
+  background: light-dark(white, var(--mocha-mantle));
   border: 1px solid var(--border);
   border-radius: 4px;
   font: inherit;
 }
 
 input:focus-visible {
-  outline: 1px solid #7798ff;
+  outline: 1px solid var(--focus);
 }
 
 form p {
-  color: light-dark(#a3212a, #ff8c82);
+  color: var(--danger);
 }
 
 .actions {
@@ -144,7 +142,7 @@ form p {
 }
 
 button.primary:hover:not(:disabled) {
-  background: #4467b8;
+  background: var(--accent-hover);
 }
 
 ul {
@@ -192,7 +190,7 @@ ul {
 }
 
 .notification.unread i {
-  color: light-dark(#3557a4, #7798ff);
+  color: var(--accent);
 }
 
 .notification.unread .title {

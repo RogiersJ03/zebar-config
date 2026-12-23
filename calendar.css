@@ -1,6 +1,7 @@
+@import './theme.css';
+
 :root {
-  color-scheme: light dark;
-  color: light-dark(#202536, #eef1fa);
+  color: var(--text);
   font: 12px "MesloLGS Nerd Font Mono", ui-monospace, monospace;
 }
 
@@ -16,9 +17,9 @@ body {
   box-sizing: border-box;
   height: 100dvh;
   padding: 12px;
-  border: 1px solid light-dark(#d5d9e3, #30364a);
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: light-dark(#f5f6fb, #141827);
+  background: var(--popup-background);
 }
 
 .calendar-header,
@@ -66,7 +67,7 @@ body {
 }
 
 .calendar button:focus-visible {
-  outline: 1px solid #7798ff;
+  outline: 1px solid var(--focus);
   outline-offset: -1px;
 }
 
@@ -84,7 +85,7 @@ body {
 
 .calendar-days th {
   height: 22px;
-  color: light-dark(#646f86, #a4afca);
+  color: var(--muted);
   font-size: 10px;
   font-weight: 500;
   overflow: hidden;
@@ -101,18 +102,18 @@ body {
 }
 
 .outside-month {
-  color: light-dark(#72798a, #838ba0);
+  color: var(--faint);
 }
 
 .calendar-day[aria-current='date'] {
-  color: white;
-  background: #3557a4;
+  color: var(--on-accent);
+  background: var(--accent);
   font-weight: 700;
 }
 
 .calendar-footer {
   padding-top: 3px;
-  border-top: 1px solid light-dark(#d5d9e3, #30364a);
+  border-top: 1px solid var(--border);
 }
 
 .visually-hidden {

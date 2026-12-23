@@ -1,50 +1,22 @@
 @import './resources/fonts/nerd-icons.css';
+@import './theme.css';
 
 :root {
   --text-size: 14px;
   --icon-size: 15px;
-
-  --text-color-light: rgba(0 0 0 / 95%);
-  --text-color-dark: rgba(255 255 255 / 95%);
-
-  --icon-color-light: LightSteelBlue;
-  --icon-color-dark: rgba(115 130 175 / 95%);
-
-  --background-color-light: rgba(238 238 238 / 97%);
-  --background-color-dark: linear-gradient(
-    rgb(0 0 0 / 97%),
-    rgb(5 2 20 / 95%)
-  );
 }
 
-@media (prefers-color-scheme: light) {
-  body {
-    color: var(--text-color-light);
-  }
-
-  i,
-  .network-label {
-    color: var(--icon-color-light);
-  }
-
-  #root {
-    background: var(--background-color-light);
-  }
+body {
+  color: light-dark(rgb(0 0 0 / 95%), var(--mocha-text));
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    color: var(--text-color-dark);
-  }
+i,
+.network-label {
+  color: light-dark(LightSteelBlue, var(--mocha-lavender));
+}
 
-  i,
-  .network-label {
-    color: var(--icon-color-dark);
-  }
-
-  #root {
-    background: var(--background-color-dark);
-  }
+#root {
+  background: light-dark(rgb(238 238 238 / 97%), var(--mocha-crust));
 }
 
 i {
@@ -72,7 +44,7 @@ body,
 }
 
 #root {
-  border-bottom: 1px solid rgb(255 255 255 / 5%);
+  border-bottom: 1px solid light-dark(rgb(255 255 255 / 5%), var(--mocha-surface0));
 }
 
 .app {
@@ -123,7 +95,7 @@ body,
 
 .clock:focus-visible,
 .github:focus-visible {
-  outline: 1px solid #7798ff;
+  outline: 1px solid var(--focus);
   outline-offset: -1px;
 }
 
@@ -149,8 +121,8 @@ body,
 .github-badge {
   min-width: 8px;
   padding: 1px 5px;
-  color: white;
-  background: #3557a4;
+  color: var(--on-accent);
+  background: var(--accent);
   border-radius: 9px;
   font-size: 12px;
   line-height: 16px;
@@ -200,7 +172,7 @@ body,
   }
 
   &:focus-visible {
-    outline: 1px solid #7798ff;
+    outline: 1px solid var(--focus);
     outline-offset: -1px;
   }
 }
@@ -214,8 +186,8 @@ body,
   }
 
   &.focused {
-    color: white;
-    background: #3557a4;
+    color: var(--on-accent);
+    background: var(--accent);
   }
 }
 
@@ -269,8 +241,8 @@ body,
 
 .binding-mode,
 .paused-button {
-  background: rgb(255 255 255 / 15%);
-  color: rgb(255 255 255 / 90%);
+  background: light-dark(rgb(255 255 255 / 15%), var(--mocha-surface0));
+  color: light-dark(rgb(255 255 255 / 90%), var(--mocha-text));
   border-radius: 2px;
   line-height: 1;
   padding: 4px 8px;
@@ -283,7 +255,7 @@ body,
 }
 
 .cpu .high-usage {
-  color: #900029;
+  color: light-dark(#900029, var(--mocha-red));
 }
 
 .battery {
@@ -291,13 +263,7 @@ body,
 }
 
 .battery.low-battery {
-  color: #a3212a;
-}
-
-@media (prefers-color-scheme: dark) {
-  .battery.low-battery {
-    color: #ff8c82;
-  }
+  color: var(--danger);
 }
 
 .battery.low-battery i {
