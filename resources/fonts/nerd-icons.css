@@ -18,10 +18,12 @@
 .nf-fa-battery_2::before { content: "\f242"; }
 .nf-fa-battery_3::before { content: "\f241"; }
 .nf-fa-battery_4::before { content: "\f240"; }
+.nf-fa-github::before { content: "\f09b"; }
 .nf-fa-windows::before { content: "\f17a"; }
 .nf-fae-chip::before { content: "\e266"; }
 .nf-md-ethernet_cable::before { content: "\f0201"; }
 .nf-md-power_plug::before { content: "\f06a5"; }
+.nf-md-refresh::before { content: "\f0450"; }
 .nf-md-shield_lock_outline::before { content: "\f0ccc"; }
 .nf-md-swap_horizontal::before { content: "\f04e1"; }
 .nf-md-swap_vertical::before { content: "\f04e2"; }
@@ -31,4 +33,10 @@
 .nf-md-wifi_strength_4::before { content: "\f0928"; }
 .nf-md-wifi_strength_off_outline::before { content: "\f092e"; }
 .nf-md-wifi_strength_outline::before { content: "\f092f"; }
+.nf-oct-bell::before { content: "\f49a"; }
+.nf-oct-comment_discussion::before { content: "\f442"; }
 .nf-oct-cpu::before { content: "\f4bc"; }
+.nf-oct-git_commit::before { content: "\f417"; }
+.nf-oct-git_pull_request::before { content: "\f407"; }
+.nf-oct-issue_opened::before { content: "\f41b"; }
+.nf-oct-tag::before { content: "\f412"; }

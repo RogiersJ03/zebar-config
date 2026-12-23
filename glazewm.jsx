@@ -2,11 +2,24 @@ import { currentMonitor } from '@tauri-apps/api/window';
 import { createEffect, createMemo, createSignal, Index, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 import { createProviderGroup, startWidget, startWidgetPreset } from 'zebar';
+import { createUnread, errorMessages, refreshInterval } from './github.js';
 import pack from './zpack.json';
 
 const lowBatteryThreshold = 20;
-const calendarWidget = pack.widgets.find(widget => widget.name === 'calendar');
-const { name: calendarPresetName, ...calendarPlacement } = calendarWidget.presets[0];
+
+// Open a popup widget on the same monitor as this bar.
+async function openPopup(name) {
+  const { name: presetName, ...placement } = pack.widgets.find(widget => widget.name === name).presets[0];
+  const monitor = await currentMonitor().catch(() => null);
+  if (monitor?.name) {
+    await startWidget(name, {
+      ...placement,
+      monitorSelection: { type: 'name', match: monitor.name },
+    });
+  } else {
+    await startWidgetPreset(name, presetName);
+  }
+}
 
 const providers = createProviderGroup({
   network: { type: 'network', refreshInterval: 1000 },
@@ -111,22 +124,46 @@ function App() {
   const date = createMemo(() => output().date ?? providers.raw.date.output);
   const hasZebarBattery = createMemo(() => Number.isFinite(battery()?.chargePercent));
   const batteryPercent = () => hasZebarBattery() ? battery().chargePercent : webBatteryPercent();
+  const [unread, refreshUnread] = createUnread();
+  const [githubError, setGithubError] = createSignal(false);
   let calendarOpening = false;
+  let githubOpening = false;
+
+  // Slightly under the interval, so that a timer firing early still refreshes.
+  const refreshIfStale = () => void refreshUnread(refreshInterval - 5000);
+  refreshIfStale();
+  const refreshTimer = setInterval(refreshIfStale, refreshInterval);
+  onCleanup(() => clearInterval(refreshTimer));
+
+  async function openGithub() {
+    if (githubOpening) return;
+    githubOpening = true;
+    setGithubError(false);
+    try {
+      await openPopup('github');
+    } catch (error) {
+      setGithubError(true);
+      console.error('Could not open the GitHub notifications.', error);
+    } finally {
+      githubOpening = false;
+    }
+  }
+
+  function getGithubDetails() {
+    if (githubError()) return 'Could not open GitHub notifications';
+    const { items, error } = unread();
+    return [
+      items && `${items.length} unread GitHub notification${items.length === 1 ? '' : 's'}`,
+      error && errorMessages[error],
+    ].filter(Boolean).join('\n') || 'GitHub notifications';
+  }
 
   async function openCalendar() {
     if (calendarOpening) return;
     calendarOpening = true;
     setCalendarError(false);
     try {
-      const monitor = await currentMonitor().catch(() => null);
-      if (monitor?.name) {
-        await startWidget(calendarWidget.name, {
-          ...calendarPlacement,
-          monitorSelection: { type: 'name', match: monitor.name },
-        });
-      } else {
-        await startWidgetPreset(calendarWidget.name, calendarPresetName);
-      }
+      await openPopup('calendar');
     } catch (error) {
       setCalendarError(true);
       console.error('Could not open the calendar.', error);
@@ -263,14 +300,30 @@ function App() {
         )}
       </div>
 
-      <button
-        type="button"
-        class="center clock"
-        title={calendarError() ? 'Could not open calendar' : 'Open calendar'}
-        onClick={openCalendar}
-      >
-        {date()?.formatted}
-      </button>
+      <div class="center">
+        <button
+          type="button"
+          class="clock"
+          title={calendarError() ? 'Could not open calendar' : 'Open calendar'}
+          onClick={openCalendar}
+        >
+          {date()?.formatted}
+        </button>
+
+        <button
+          type="button"
+          class="github"
+          title={getGithubDetails()}
+          aria-label={getGithubDetails()}
+          onClick={openGithub}
+        >
+          <i class="nf nf-fa-github" aria-hidden="true"></i>
+          {unread().items?.length > 0 && (
+            <span class="github-badge">{unread().items.length > 99 ? '99+' : unread().items.length}</span>
+          )}
+          {unread().error && <span class="github-error">!</span>}
+        </button>
+      </div>
 
       <div class="right">
         {glazewm() && (

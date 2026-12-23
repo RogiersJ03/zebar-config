@@ -15,13 +15,15 @@
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt"],
+      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
       },
       "privileges": {
-        "shellCommands": []
+        "shellCommands": [
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File github\\.ps1 unread$" }
+        ]
       },
       "presets": [
         {
@@ -66,6 +68,38 @@
           "offsetY": "44px",
           "width": "272px",
           "height": "274px",
+          "monitorSelection": { "type": "primary" },
+          "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
+        }
+      ]
+    },
+    {
+      "name": "github",
+      "htmlPath": "./dist/github.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": ["dist/**/*", "github.ps1"],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File github\\.ps1 (unread|save|all [1-9][0-9]*)$" },
+          { "program": "rundll32", "argsRegex": "^url\\.dll,FileProtocolHandler https://github\\.com/[A-Za-z0-9._/#?=&-]+$" }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_center",
+          "offsetX": "110px",
+          "offsetY": "44px",
+          "width": "400px",
+          "height": "442px",
           "monitorSelection": { "type": "primary" },
           "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
         }
