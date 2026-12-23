@@ -1,8 +1,8 @@
 @import './resources/fonts/nerd-icons.css';
 
 :root {
-  --text-size: 12px;
-  --icon-size: 12px;
+  --text-size: 14px;
+  --icon-size: 15px;
 
   --text-color-light: rgba(0 0 0 / 95%);
   --text-color-dark: rgba(255 255 255 / 95%);
@@ -10,10 +10,10 @@
   --icon-color-light: LightSteelBlue;
   --icon-color-dark: rgba(115 130 175 / 95%);
 
-  --background-color-light: rgba(238 238 238 / 90%);
+  --background-color-light: rgba(238 238 238 / 97%);
   --background-color-dark: linear-gradient(
-    rgb(0 0 0 / 90%),
-    rgb(5 2 20 / 85%)
+    rgb(0 0 0 / 97%),
+    rgb(5 2 20 / 95%)
   );
 }
 
@@ -143,17 +143,17 @@ body,
 
 .github i {
   margin-right: 0;
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .github-badge {
   min-width: 8px;
-  padding: 1px 4px;
+  padding: 1px 5px;
   color: white;
   background: #3557a4;
-  border-radius: 8px;
-  font-size: 10px;
-  line-height: 14px;
+  border-radius: 9px;
+  font-size: 12px;
+  line-height: 16px;
   text-align: center;
 }
 
