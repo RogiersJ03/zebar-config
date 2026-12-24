@@ -1,0 +1,211 @@
+@import './popup.css';
+
+/* The window follows this height, up to the height that it has in zpack.json. */
+.popup {
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: auto;
+  max-height: 630px;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+}
+
+/* Space for the scrollbars of the lists, so that every section lines up. */
+section {
+  padding-right: 11px;
+}
+
+h1 {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+li {
+  min-width: 0;
+}
+
+.row {
+  height: 48px;
+}
+
+.scroll {
+  max-height: calc(var(--limit) * 58px - 10px);
+  margin-right: -11px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+/* Styled this way because scrollbars that float over the content would cover the values. */
+.scroll::-webkit-scrollbar {
+  width: 11px;
+}
+
+.scroll::-webkit-scrollbar-thumb {
+  background: var(--muted) content-box;
+  border: solid transparent;
+  border-width: 0 0 0 7px;
+}
+
+.media {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.art {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border-radius: 6px;
+  font-size: 22px;
+  object-fit: cover;
+}
+
+.track {
+  display: grid;
+  gap: 4px;
+}
+
+.controls,
+.volume,
+.position,
+.heading {
+  display: flex;
+  align-items: center;
+}
+
+.position {
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.heading {
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.heading h1 {
+  margin: 0;
+}
+
+.heading:has(h1) {
+  margin-bottom: 6px;
+}
+
+.heading:has(h1) button {
+  font-size: 10px;
+}
+
+.heading button {
+  flex: none;
+  color: var(--muted);
+}
+
+.heading button.primary {
+  color: var(--on-accent);
+}
+
+.volume {
+  gap: 6px;
+  min-height: 24px;
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  padding: 0;
+}
+
+.icon i {
+  font-size: 17px;
+}
+
+.value {
+  flex: none;
+  min-width: 4ch;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.inactive {
+  color: var(--muted);
+}
+
+input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  appearance: none;
+  cursor: pointer;
+}
+
+input[type='range']:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  background: linear-gradient(to right, var(--accent) var(--filled), var(--border) var(--filled));
+  border-radius: 2px;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  background: var(--accent);
+  border-radius: 50%;
+  appearance: none;
+}
+
+input[type='range']:disabled::-webkit-slider-thumb {
+  visibility: hidden;
+}
+
+select {
+  width: 170px;
+  height: 24px;
+  padding: 0 4px;
+  color: var(--muted);
+  background: var(--popup-background);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+select:focus-visible {
+  outline: 1px solid var(--focus);
+}
+
+.error {
+  color: var(--danger);
+}

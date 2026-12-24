@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "vite build --configLoader native"
+    "build": "vite build --configLoader native && node helper/build.js",
+    "build:helper": "node helper/build.js"
   },
   "dependencies": {
     "@tauri-apps/api": "2.0.2",

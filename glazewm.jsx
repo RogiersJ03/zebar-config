@@ -4,6 +4,7 @@ import { render } from 'solid-js/web';
 import { createProviderGroup, startWidget, startWidgetPreset } from 'zebar';
 import { createUnread, errorMessages, refreshInterval } from './github.js';
 import { createHealth, healthErrors } from './health.js';
+import { createMedia, createTitleSetting, getMainMedia } from './media.js';
 import pack from './zpack.json';
 
 const lowBatteryThreshold = 20;
@@ -140,6 +141,7 @@ function App() {
   const [openCalendar, calendarError] = createOpener('calendar');
   const [openGithub, githubError] = createOpener('github');
   const [openHealth, healthOpenError] = createOpener('health');
+  const [openMedia, mediaOpenError] = createOpener('media');
   const glazewm = createMemo(() => output().glazewm);
   const systray = createMemo(() => output().systray);
   const memory = createMemo(() => output().memory);
@@ -151,6 +153,9 @@ function App() {
   const batteryPercent = () => hasZebarBattery() ? battery().chargePercent : webBatteryPercent();
   const [unread, refreshUnread] = createUnread();
   const [health, refreshHealth] = createHealth();
+  const { state: mediaState, send: sendMedia } = createMedia('bar');
+  const [isTitleShown] = createTitleSetting();
+  const media = createMemo(() => getMainMedia(mediaState()));
   const unhealthy = createMemo(() => (health().checks ?? []).filter(check => !check.healthy));
 
   // Slightly under the interval, so that a timer firing early still refreshes.
@@ -183,6 +188,32 @@ function App() {
       checks?.length > 0 && !unhealthy().length && 'All health checks passed',
     ].filter(Boolean).join('\n') || 'Health checks';
   }
+
+  function getMediaDetails() {
+    if (mediaOpenError()) return 'Could not open media and audio';
+    const output = mediaState()?.outputs.find(output => output.isDefault);
+    return [
+      media()?.title,
+      media()?.artist,
+      media()?.app,
+      output && `Output ${output.name}${output.muted ? ' (muted)' : Number.isFinite(output.volume) ? ` ${output.volume}%` : ''}`,
+    ].filter(Boolean).join('\n') || 'Media and audio';
+  }
+
+  // Scroll over the media to change the volume of the default output.
+  let wheelVolume = null;
+  let wheelTimer;
+  function changeVolume(event) {
+    const output = mediaState()?.outputs.find(output => output.isDefault);
+    if (!event.deltaY || !Number.isFinite(output?.volume)) return;
+    // Count from the last volume that was sent, as the helper reports it later.
+    // One notch of a mouse wheel is about 100, and touchpads send many small steps.
+    wheelVolume = Math.min(100, Math.max(0, (wheelVolume ?? output.volume) - event.deltaY / 50));
+    sendMedia({ type: 'outputVolume', id: output.id, volume: Math.round(wheelVolume) });
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { wheelVolume = null; }, 1500);
+  }
+  onCleanup(() => clearTimeout(wheelTimer));
 
   providers.onOutput(setOutput);
   onCleanup(() => void providers.stopAll());
@@ -313,6 +344,30 @@ function App() {
       </div>
 
       <div class="center">
+        <div class="media" onWheel={changeVolume}>
+          <button
+            type="button"
+            class="widget"
+            title={getMediaDetails()}
+            aria-label={getMediaDetails()}
+            onClick={openMedia}
+          >
+            <i class="nf nf-md-music_note" aria-hidden="true"></i>
+            {isTitleShown() && media()?.title && <span class="media-title">{media().title}</span>}
+          </button>
+          {media()?.canToggle && (
+            <button
+              type="button"
+              class="widget"
+              title={media().playing ? 'Pause' : 'Play'}
+              aria-label={media().playing ? 'Pause' : 'Play'}
+              onClick={() => sendMedia({ type: 'toggle', id: media().id })}
+            >
+              <i class={`nf ${media().playing ? 'nf-md-pause' : 'nf-md-play'}`} aria-hidden="true"></i>
+            </button>
+          )}
+        </div>
+
         <button
           type="button"
           class="clock"

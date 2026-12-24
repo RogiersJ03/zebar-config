@@ -15,7 +15,7 @@
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1", "health.ps1"],
+      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1", "health.ps1", "bin/media-helper*"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -23,7 +23,9 @@
       "privileges": {
         "shellCommands": [
           { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File github\\.ps1 unread$" },
-          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File health\\.ps1 check$" }
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File health\\.ps1 check$" },
+          { "program": "cmd", "argsRegex": "^/d /c bin\\\\media-helper\\.exe bar$" },
+          { "program": "sh", "argsRegex": "^-c exec \\./bin/media-helper bar$" }
         ]
       },
       "presets": [
@@ -133,6 +135,38 @@
           "offsetY": "44px",
           "width": "400px",
           "height": "442px",
+          "monitorSelection": { "type": "primary" },
+          "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
+        }
+      ]
+    },
+    {
+      "name": "media",
+      "htmlPath": "./dist/media.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": ["dist/**/*", "bin/media-helper*"],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          { "program": "cmd", "argsRegex": "^/d /c bin\\\\media-helper\\.exe art$" },
+          { "program": "sh", "argsRegex": "^-c exec \\./bin/media-helper art$" }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_center",
+          "offsetX": "-233px",
+          "offsetY": "44px",
+          "width": "400px",
+          "height": "630px",
           "monitorSelection": { "type": "primary" },
           "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
         }

@@ -8,13 +8,16 @@ function run(program, args, options = {}) {
   return invoke('shell_exec', { program, args, options });
 }
 
+export function packPath() {
+  return currentWidget().htmlPath.replace(/[\\/]dist[\\/][^\\/]+$/, '');
+}
+
 // Run a PowerShell script from this pack and parse the JSON that it prints.
 export async function runScript(script, args, env = {}) {
-  const cwd = currentWidget().htmlPath.replace(/[\\/]dist[\\/][^\\/]+$/, '');
   const { stdout } = await run(
     'powershell',
     ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, ...args],
-    { cwd, env },
+    { cwd: packPath(), env },
   );
   return JSON.parse(stdout);
 }
@@ -56,13 +59,14 @@ export function createShared(key, load) {
 }
 
 // Close this popup on Escape or when it loses focus. Returns a function to close it.
-export function createPopup() {
+export function createPopup(beforeClose) {
   let widget;
   let closing = false;
 
   function close() {
     if (closing) return;
     closing = true;
+    beforeClose?.();
     void widget.close().catch(error => {
       closing = false;
       console.error('Could not close the popup.', error);
