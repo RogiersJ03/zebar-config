@@ -132,6 +132,10 @@ body,
   font-size: 18px;
 }
 
+.widget i.dimmed {
+  opacity: 0.5;
+}
+
 /* Only as wide as the space that is left beside the left side of the bar. */
 .media-title {
   max-width: clamp(0px, 50vw - 900px, 320px);

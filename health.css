@@ -48,6 +48,10 @@ footer form {
   color: var(--danger);
 }
 
+.unknown .target i {
+  color: var(--muted);
+}
+
 .action {
   flex: none;
   color: var(--muted);

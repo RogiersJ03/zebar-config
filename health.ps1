@@ -21,6 +21,45 @@ function Get-Reason($exception) {
   $exception.Message
 }
 
+# Where an address is: on this PC, on the local network or on the internet.
+function Get-Scope($uri) {
+  if ($uri.IsLoopback) { return 'pc' }
+  $hostName = $uri.DnsSafeHost
+  $ip = $null
+  if ([Net.IPAddress]::TryParse($hostName, [ref]$ip)) {
+    $bytes = $ip.GetAddressBytes()
+    $isLocal = if ($bytes.Length -eq 4) {
+      $bytes[0] -eq 10 -or
+        ($bytes[0] -eq 172 -and $bytes[1] -ge 16 -and $bytes[1] -le 31) -or
+        ($bytes[0] -eq 192 -and $bytes[1] -eq 168) -or
+        ($bytes[0] -eq 169 -and $bytes[1] -eq 254)
+    } else {
+      $ip.IsIPv6LinkLocal -or ($bytes[0] -band 0xfe) -eq 0xfc
+    }
+  } else {
+    $isLocal = $hostName -notmatch '\.' -or $hostName -match '\.(local|lan|home|internal|home\.arpa)$'
+  }
+  if ($isLocal) { 'network' } else { 'internet' }
+}
+
+# Virtual switches are always up, but have no gateway.
+function Test-Network {
+  try {
+    [bool]([Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {
+      $_.OperationalStatus -eq 'Up' -and $_.NetworkInterfaceType -ne 'Loopback' -and
+        $_.GetIPProperties().GatewayAddresses.Count -gt 0
+    })
+  } catch { $true }
+}
+
+# What Windows itself reports, so that nothing has to be requested.
+function Test-Internet {
+  try {
+    $type = [Type]::GetTypeFromCLSID('DCB00C01-570F-4A9B-8D69-199FDBA5723B')
+    [bool][Activator]::CreateInstance($type).IsConnectedToInternet
+  } catch { $true }
+}
+
 function Read-ConfigText {
   if (Test-Path $configPath) { [IO.File]::ReadAllText($configPath) } else { $defaultConfig }
 }
@@ -66,10 +105,14 @@ $jobs = @(foreach ($check in $checks) {
     task = $null
     client = $null
     healthy = $false
+    unknown = $false
+    scope = $null
+    answered = $false
     detail = $null
   }
   try {
     $uri = [Uri]"$($check.url)"
+    $job.scope = Get-Scope $uri
     if ($uri.Scheme -eq 'tcp' -and $uri.Port -gt 0) {
       $job.client = New-Object Net.Sockets.TcpClient
       $job.task = $job.client.ConnectAsync($uri.DnsSafeHost, $uri.Port)
@@ -97,9 +140,11 @@ while ($pending) {
       if ($job.task.IsFaulted) {
         $job.detail = Get-Reason $job.task.Exception
       } elseif ($job.client -is [Net.Sockets.TcpClient]) {
+        $job.answered = $true
         $job.healthy = $true
         $job.detail = 'Connected'
       } else {
+        $job.answered = $true
         $status = [int]$job.task.Result.StatusCode
         $job.healthy = if ($job.expected) { $job.expected -contains $status } else { $status -ge 200 -and $status -lt 300 }
         $job.detail = "HTTP $status"
@@ -116,12 +161,29 @@ while ($pending) {
   if ($pending) { Start-Sleep -Milliseconds 15 }
 }
 
+# Without a connection, no answer says nothing about the service itself.
+$unanswered = @($jobs | Where-Object { $_.task -and -not $_.answered -and $_.scope -ne 'pc' })
+if ($unanswered) {
+  $hasNetwork = Test-Network
+  $hasInternet = Test-Internet
+  foreach ($job in $unanswered) {
+    if ($job.scope -eq 'network' -and -not $hasNetwork) {
+      $job.unknown = $true
+      $job.detail = 'no network connection'
+    } elseif ($job.scope -eq 'internet' -and -not $hasInternet) {
+      $job.unknown = $true
+      $job.detail = 'no internet connection'
+    }
+  }
+}
+
 $results = @(foreach ($job in $jobs) {
   [ordered]@{
     name = "$($job.check.name)"
     url = "$($job.check.url)"
     expectedStatus = $job.expected
     healthy = [bool]$job.healthy
+    unknown = $job.unknown
     detail = $job.detail
     milliseconds = [int]$job.timer.ElapsedMilliseconds
   }

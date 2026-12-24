@@ -57,12 +57,25 @@ function HealthChecks() {
   const [actionError, setActionError] = createSignal('');
   const closePopup = createPopup();
 
-  // Unhealthy checks first, otherwise in the order of the config file.
-  const checks = createMemo(() => [...health().checks ?? []].sort((a, b) => a.healthy - b.healthy));
+  // Unhealthy checks first, then unknown ones, otherwise in the order of the config file.
+  const order = check => check.healthy ? 2 : check.unknown ? 1 : 0;
+  const checks = createMemo(() => [...health().checks ?? []].sort((a, b) => order(a) - order(b)));
   const summary = () => {
     if (!checks().length) return 'Health checks';
-    const healthy = checks().filter(check => check.healthy).length;
-    return `${healthy} of ${checks().length} healthy`;
+    const known = checks().filter(check => !check.unknown);
+    const unknown = checks().length - known.length;
+    return [
+      known.length > 0 && `${known.filter(check => check.healthy).length} of ${known.length} healthy`,
+      unknown > 0 && `${unknown} not checked`,
+    ].filter(Boolean).join(' · ');
+  };
+  const getDetails = check => {
+    if (check.unknown) return `Not checked: ${check.detail}`;
+    return check.healthy ? `${check.detail} · ${check.milliseconds} ms` : `Unhealthy: ${check.detail}`;
+  };
+  const getIcon = check => {
+    if (check.unknown) return 'nf-md-help_circle';
+    return check.healthy ? 'nf-md-check_circle' : 'nf-md-alert_circle';
   };
 
   // Run a change and check again. Returns whether it worked.
@@ -138,7 +151,7 @@ function HealthChecks() {
         >
           <ul>
             <For each={checks()}>{check => (
-              <li class="check" classList={{ unhealthy: !check.healthy }}>
+              <li class="check" classList={{ unhealthy: !check.healthy && !check.unknown, unknown: check.unknown }}>
                 <button
                   type="button"
                   class="target"
@@ -146,11 +159,9 @@ function HealthChecks() {
                   disabled={!/^https?:/i.test(check.url)}
                   onClick={() => openAndClose(() => openInBrowser(check.url), 'Could not open your browser.')}
                 >
-                  <i class={`nf ${check.healthy ? 'nf-md-check_circle' : 'nf-md-alert_circle'}`} aria-hidden="true"></i>
+                  <i class={`nf ${getIcon(check)}`} aria-hidden="true"></i>
                   <span class="title">{check.name || check.url}</span>
-                  <span class="details">
-                    {check.healthy ? `${check.detail} · ${check.milliseconds} ms` : `Unhealthy: ${check.detail}`}
-                  </span>
+                  <span class="details">{getDetails(check)}</span>
                 </button>
                 <button
                   type="button"

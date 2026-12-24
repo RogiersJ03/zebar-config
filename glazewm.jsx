@@ -156,7 +156,8 @@ function App() {
   const { state: mediaState, send: sendMedia } = createMedia('bar');
   const [isTitleShown] = createTitleSetting();
   const media = createMemo(() => getMainMedia(mediaState()));
-  const unhealthy = createMemo(() => (health().checks ?? []).filter(check => !check.healthy));
+  const unhealthy = createMemo(() => (health().checks ?? []).filter(check => !check.healthy && !check.unknown));
+  const unknown = createMemo(() => (health().checks ?? []).filter(check => check.unknown));
 
   // Slightly under the interval, so that a timer firing early still refreshes.
   const refreshIfStale = () => void refreshUnread(refreshInterval - 5000);
@@ -165,7 +166,8 @@ function App() {
   onCleanup(() => clearInterval(refreshTimer));
 
   // The interval comes from the config file, so look often whether it has passed.
-  const checkIfDue = () => void refreshHealth((health().intervalSeconds ?? 60) * 1000);
+  // While offline, check every time so that the results are back soon after reconnecting.
+  const checkIfDue = () => void refreshHealth(unknown().length ? 4000 : (health().intervalSeconds ?? 60) * 1000);
   checkIfDue();
   const healthTimer = setInterval(checkIfDue, 5000);
   onCleanup(() => clearInterval(healthTimer));
@@ -185,7 +187,8 @@ function App() {
     return [
       error && healthErrors[error],
       ...unhealthy().map(check => `${check.name || check.url}: ${check.detail}`),
-      checks?.length > 0 && !unhealthy().length && 'All health checks passed',
+      ...new Set(unknown().map(check => `Some checks were skipped: ${check.detail}`)),
+      checks?.length > 0 && !unhealthy().length && !unknown().length && 'All health checks passed',
     ].filter(Boolean).join('\n') || 'Health checks';
   }
 
@@ -399,7 +402,7 @@ function App() {
             aria-label={getHealthDetails()}
             onClick={openHealth}
           >
-            <i class="nf nf-md-heart_pulse" aria-hidden="true"></i>
+            <i class="nf nf-md-heart_pulse" classList={{ dimmed: unknown().length > 0 && !unhealthy().length }} aria-hidden="true"></i>
             {unhealthy().length > 0 && <span class="badge danger">{unhealthy().length}</span>}
             {health().error && <span class="warning">!</span>}
           </button>

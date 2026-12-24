@@ -219,3 +219,12 @@ by hand; "Edit JSON" in the popup opens it. Changes are picked up at the next ch
   Set `expectedStatus` to a status, or a list like `[200, 401]`, to expect something else.
 - `tcp://host:port` checks pass when something accepts the connection.
 - `intervalSeconds` is at least 10.
+
+Without a connection, checks that get no answer are shown as "Not checked" instead
+of unhealthy, and are tried again every few seconds:
+
+- `localhost` is always checked.
+- Devices on your local network only need a network, not internet. These are private
+  IP addresses, names without a dot like `nas`, and names ending in `.local`, `.lan`,
+  `.home`, `.internal` or `.home.arpa`.
+- Everything else needs internet.
