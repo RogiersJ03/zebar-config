@@ -3,8 +3,8 @@
 Official RogiersJ Zebar pack.
 
 Zebar loads the built SolidJS bar from `dist/glazewm.html`. Click its clock to
-open the calendar, the GitHub icon to see your notifications, or the music icon to
-control media and audio. The battery indicator changes color below 20%.
+open the calendar, the GitHub icon to see your notifications, the Azure DevOps icon to
+see your pull requests and work items, or the music icon to control media and audio. The battery indicator changes color below 20%.
 
 After editing the source, run `pnpm install` and `pnpm build`
 with Node.js 20.19+ or 22.12+, then reopen the bar in Zebar. After a change to
@@ -18,8 +18,8 @@ only builds the helper.
 ## Platform support
 
 > [!IMPORTANT]
-> GitHub notifications and health checks only work on **Windows** for now. The rest
-> of the bar hasn't been tested on macOS or Linux.
+> GitHub notifications, Azure DevOps and health checks only work on **Windows** for now.
+> The rest of the bar hasn't been tested on macOS or Linux.
 
 | Media and audio | Windows | macOS | Linux |
 | --- | --- | --- | --- |
@@ -30,8 +30,8 @@ only builds the helper.
 
 **To do, super high priority: macOS and Linux support**
 
-- [ ] Run `github.ps1` and `health.ps1`, or replacements for them, without Windows PowerShell.
-- [ ] Store the GitHub token securely without Windows' own encryption (DPAPI).
+- [ ] Run `github.ps1`, `azure-devops.ps1` and `health.ps1`, or replacements for them, without Windows PowerShell.
+- [ ] Store the GitHub and Azure DevOps tokens securely without Windows' own encryption (DPAPI).
 - [ ] Open links in the browser without `rundll32`.
 - [ ] Test the whole bar on macOS and Linux.
 - [ ] Test media and audio on macOS, with the [checklist](#macos).
@@ -193,6 +193,48 @@ outside this repository. Windows encrypts it for your account on this PC.
 
 If the token expires or is rejected, the icon shows a `!` and the popup asks for a
 new one. To remove the token, delete that file and revoke the token on GitHub.
+
+## Azure DevOps
+
+The Azure DevOps icon shows how many pull requests wait for your vote, plus how many
+approvals wait for you, in all your organizations. It is refreshed every 2 minutes.
+Click it to browse, and pick one organization or all of them:
+
+- **Reviews**: pull requests that have you as a reviewer.
+- **My PRs**: pull requests that you created.
+- **Work items**: everything that is assigned to you, last changed first.
+- **Approvals**: YAML pipelines and classic releases that need your approval.
+
+"All" also shows what is completed, closed or already approved. Azure DevOps has no
+notifications API, so there is no read or unread.
+
+### Add an organization
+
+Each organization needs its own token. Click the icon, or choose "Manage
+organizations…" in the list of organizations.
+
+1. Enter the name of the organization, and click "Create token". To get there by hand:
+   User settings > Personal access tokens > New Token.
+2. Pick an expiration date, and choose "Custom defined" scopes. Select only **Read** for:
+   - Code
+   - Work Items
+   - Project and Team
+   - Build and Release, only if you want to see approvals
+3. Create the token, paste it in the popup and click Save. The token is tested first.
+
+The tokens are saved in `%USERPROFILE%\.glzr\zebar-azure-devops.json`, outside this
+repository. Windows encrypts them for your account on this PC. If a token expires, the
+icon shows a `!`; the other organizations keep working. After removing an organization,
+also revoke its token in Azure DevOps.
+
+### Limits
+
+- Pull requests that only have your team as a reviewer may be missing, and so may
+  approvals of YAML pipelines that are assigned to a group.
+- "Active" work items leaves out the states Closed, Done, Completed, Inactive and Removed.
+  Finished states with another name are still shown.
+- At most 1000 work items per organization are listed.
+- Only Azure DevOps Services (`dev.azure.com`) is supported, not Azure DevOps Server.
 
 ## Health checks
 

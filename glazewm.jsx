@@ -2,6 +2,7 @@ import { currentMonitor } from '@tauri-apps/api/window';
 import { createEffect, createMemo, createSignal, Index, onCleanup } from 'solid-js';
 import { render } from 'solid-js/web';
 import { createProviderGroup, startWidget, startWidgetPreset } from 'zebar';
+import { countWaiting, createDevops, devopsErrors, devopsInterval } from './azure-devops.js';
 import { createUnread, errorMessages, refreshInterval } from './github.js';
 import { createHealth, healthErrors } from './health.js';
 import { createMedia, createTitleSetting, getMainMedia } from './media.js';
@@ -140,6 +141,7 @@ function App() {
   const [isTrayOpen, setIsTrayOpen] = createSignal(false);
   const [openCalendar, calendarError] = createOpener('calendar');
   const [openGithub, githubError] = createOpener('github');
+  const [openDevops, devopsOpenError] = createOpener('azure-devops');
   const [openHealth, healthOpenError] = createOpener('health');
   const [openMedia, mediaOpenError] = createOpener('media');
   const glazewm = createMemo(() => output().glazewm);
@@ -152,6 +154,7 @@ function App() {
   const hasZebarBattery = createMemo(() => Number.isFinite(battery()?.chargePercent));
   const batteryPercent = () => hasZebarBattery() ? battery().chargePercent : webBatteryPercent();
   const [unread, refreshUnread] = createUnread();
+  const [devops, refreshDevops] = createDevops();
   const [health, refreshHealth] = createHealth();
   const { state: mediaState, send: sendMedia } = createMedia('bar');
   const [isTitleShown] = createTitleSetting();
@@ -164,6 +167,11 @@ function App() {
   refreshIfStale();
   const refreshTimer = setInterval(refreshIfStale, refreshInterval);
   onCleanup(() => clearInterval(refreshTimer));
+
+  const refreshDevopsIfStale = () => void refreshDevops(devopsInterval - 5000);
+  refreshDevopsIfStale();
+  const devopsTimer = setInterval(refreshDevopsIfStale, devopsInterval);
+  onCleanup(() => clearInterval(devopsTimer));
 
   // The interval comes from the config file, so look often whether it has passed.
   // While offline, check every time so that the results are back soon after reconnecting.
@@ -179,6 +187,22 @@ function App() {
       items && `${items.length} unread GitHub notification${items.length === 1 ? '' : 's'}`,
       error && errorMessages[error],
     ].filter(Boolean).join('\n') || 'GitHub notifications';
+  }
+
+  const waitingReviews = () => countWaiting(devops().organizations, 'reviews');
+  const waitingApprovals = () => countWaiting(devops().organizations, 'approvals');
+  const waiting = () => waitingReviews() + waitingApprovals();
+  const devopsFailures = () => (devops().organizations ?? []).filter(organization => organization.error);
+
+  function getDevopsDetails() {
+    if (devopsOpenError()) return 'Could not open Azure DevOps';
+    const { organizations, error } = devops();
+    return [
+      organizations?.length > 0 && `${waitingReviews()} Azure DevOps review${waitingReviews() === 1 ? '' : 's'} waiting`,
+      waitingApprovals() > 0 && `${waitingApprovals()} approval${waitingApprovals() === 1 ? '' : 's'} waiting`,
+      error && devopsErrors[error],
+      ...devopsFailures().map(organization => `${organization.name}: ${devopsErrors[organization.error]}`),
+    ].filter(Boolean).join('\n') || 'Azure DevOps';
   }
 
   function getHealthDetails() {
@@ -393,6 +417,18 @@ function App() {
               <span class="badge">{unread().items.length > 99 ? '99+' : unread().items.length}</span>
             )}
             {unread().error && <span class="warning">!</span>}
+          </button>
+
+          <button
+            type="button"
+            class="widget"
+            title={getDevopsDetails()}
+            aria-label={getDevopsDetails()}
+            onClick={openDevops}
+          >
+            <i class="nf nf-md-microsoft_azure_devops" aria-hidden="true"></i>
+            {waiting() > 0 && <span class="badge">{waiting() > 99 ? '99+' : waiting()}</span>}
+            {(devops().error || devopsFailures().length > 0) && <span class="warning">!</span>}
           </button>
 
           <button

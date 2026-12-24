@@ -15,7 +15,7 @@
       "focused": false,
       "resizable": true,
       "transparent": true,
-      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1", "health.ps1", "bin/media-helper*"],
+      "includeFiles": ["dist/**/*", "resources/fonts/LICENSE.txt", "github.ps1", "azure-devops.ps1", "health.ps1", "bin/media-helper*"],
       "caching": {
         "defaultDuration": 604800,
         "rules": []
@@ -23,6 +23,7 @@
       "privileges": {
         "shellCommands": [
           { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File github\\.ps1 unread$" },
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File azure-devops\\.ps1 badge$" },
           { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File health\\.ps1 check$" },
           { "program": "cmd", "argsRegex": "^/d /c bin\\\\media-helper\\.exe bar$" },
           { "program": "sh", "argsRegex": "^-c exec \\./bin/media-helper bar$" }
@@ -109,6 +110,38 @@
       ]
     },
     {
+      "name": "azure-devops",
+      "htmlPath": "./dist/azure-devops.html",
+      "zOrder": "top_most",
+      "shownInTaskbar": false,
+      "focused": true,
+      "resizable": false,
+      "transparent": true,
+      "includeFiles": ["dist/**/*", "azure-devops.ps1"],
+      "caching": {
+        "defaultDuration": 604800,
+        "rules": []
+      },
+      "privileges": {
+        "shellCommands": [
+          { "program": "powershell", "argsRegex": "^-NoProfile -NonInteractive -ExecutionPolicy Bypass -File azure-devops\\.ps1 (badge|save|remove|list (reviews|mine|work|approvals) (active|all) [1-9][0-9]*)$" },
+          { "program": "rundll32", "argsRegex": "^url\\.dll,FileProtocolHandler https://dev\\.azure\\.com/[A-Za-z0-9._~%/?=&-]*$" }
+        ]
+      },
+      "presets": [
+        {
+          "name": "default",
+          "anchor": "top_center",
+          "offsetX": "180px",
+          "offsetY": "44px",
+          "width": "400px",
+          "height": "470px",
+          "monitorSelection": { "type": "primary" },
+          "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
+        }
+      ]
+    },
+    {
       "name": "health",
       "htmlPath": "./dist/health.html",
       "zOrder": "top_most",
@@ -131,7 +164,7 @@
         {
           "name": "default",
           "anchor": "top_center",
-          "offsetX": "180px",
+          "offsetX": "233px",
           "offsetY": "44px",
           "width": "400px",
           "height": "442px",

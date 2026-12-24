@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     license: { fileName: 'third-party-licenses.md' },
     rollupOptions: {
-      input: ['glazewm.html', 'calendar.html', 'github.html', 'health.html', 'media.html'],
+      input: ['glazewm.html', 'calendar.html', 'github.html', 'azure-devops.html', 'health.html', 'media.html'],
     },
   },
 });
