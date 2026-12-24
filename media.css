@@ -4,7 +4,7 @@
 .popup {
   grid-template-rows: minmax(0, 1fr) auto;
   height: auto;
-  max-height: 630px;
+  max-height: min(720px, var(--available-height, 720px));
 }
 
 .content {
@@ -41,7 +41,8 @@ li {
 }
 
 .scroll {
-  max-height: calc(var(--limit) * 58px - 10px);
+  --row-height: 48px;
+  max-height: calc(var(--limit) * (var(--row-height) + 10px) - 10px);
   margin-right: -11px;
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -56,6 +57,11 @@ li {
   background: var(--muted) content-box;
   border: solid transparent;
   border-width: 0 0 0 7px;
+}
+
+/* With the position below the track. */
+.scroll:has(> .media) {
+  --row-height: 68px;
 }
 
 .media {

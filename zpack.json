@@ -166,7 +166,7 @@
           "offsetX": "-233px",
           "offsetY": "44px",
           "width": "400px",
-          "height": "630px",
+          "height": "720px",
           "monitorSelection": { "type": "primary" },
           "dockToEdge": { "enabled": false, "edge": null, "windowMargin": "0px" }
         }

@@ -5,7 +5,7 @@ import { currentWidget } from 'zebar';
 import { createPopup } from './helper.js';
 import { createMedia, createTitleSetting, formatTime, getPosition, getVolumeIcon } from './media.js';
 
-const visibleRows = 3; // Of the apps and of the outputs. The rest can be scrolled to.
+const visibleRows = 3; // Of each list. The rest can be scrolled to.
 
 // A slider that follows `props.value`, except while it is being dragged. Reports the
 // value while dragging with `onInput`, and when it's let go with `onChange`.
@@ -209,6 +209,8 @@ function Rows(props) {
 // Makes the window as high as the popup. Its "height" in zpack.json is only the start.
 function fitWindow(popup) {
   const { tauriWindow } = currentWidget();
+  // Stay on small screens: 44px is the "offsetY" in zpack.json, and 8px is a margin.
+  popup.style.setProperty('--available-height', `${window.screen.availHeight - 52}px`);
   const observer = new ResizeObserver(() => {
     const height = Math.ceil(popup.getBoundingClientRect().height);
     void tauriWindow.setSize(new LogicalSize(window.innerWidth, height))
@@ -249,7 +251,7 @@ function MediaPopup() {
               </button>
             </div>
             <Show when={state().media.length > 0} fallback={<p class="message">Nothing is playing.</p>}>
-              <Rows items={state().media}>{item => <MediaCard item={item()} art={art()[item().art]} now={now()} send={send} />}</Rows>
+              <Rows items={state().media} limit={visibleRows}>{item => <MediaCard item={item()} art={art()[item().art]} now={now()} send={send} />}</Rows>
             </Show>
           </section>
           <Show when={state().apps}>
