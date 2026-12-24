@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $configPath = Join-Path $HOME '.glzr\zebar-health-checks.json'
 $defaultConfig = "{`n  `"intervalSeconds`": 60,`n  `"timeoutSeconds`": 10,`n  `"checks`": []`n}`n"
+$curlPath = Join-Path $env:SystemRoot 'System32\curl.exe'
 $utf8 = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = $utf8
 
@@ -92,37 +93,57 @@ try {
   return
 }
 
-Add-Type -AssemblyName System.Net.Http
-[Net.ServicePointManager]::DefaultConnectionLimit = 100
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+# An address for curl's config, with an international host name in its ASCII form.
+function Get-CurlUrl($uri) {
+  if ($uri.IdnHost -eq $uri.DnsSafeHost) { return $uri.AbsoluteUri }
+  $builder = New-Object UriBuilder $uri
+  $builder.Host = $uri.IdnHost
+  $builder.Uri.AbsoluteUri
+}
 
-# Start every check at once, then wait for them together.
+# Start every check at once, then wait for them together. Both kinds of checks try
+# IPv4 and IPv6 side by side, because .NET waits for one to time out before trying
+# the other, which takes too long on a network where IPv6 doesn't work.
+$requests = @()
 $jobs = @(foreach ($check in $checks) {
   $job = @{
     check = $check
     expected = @($check.expectedStatus | Where-Object { $_ })
     timer = [Diagnostics.Stopwatch]::StartNew()
-    task = $null
-    client = $null
+    lookup = $null
+    connections = $null
+    requested = $false
     healthy = $false
     unknown = $false
     scope = $null
     answered = $false
     detail = $null
+    milliseconds = 0
   }
   try {
     $uri = [Uri]"$($check.url)"
     $job.scope = Get-Scope $uri
     if ($uri.Scheme -eq 'tcp' -and $uri.Port -gt 0) {
-      $job.client = New-Object Net.Sockets.TcpClient
-      $job.task = $job.client.ConnectAsync($uri.DnsSafeHost, $uri.Port)
+      $job.lookup = [Net.Dns]::GetHostAddressesAsync($uri.DnsSafeHost)
+      $job.port = $uri.Port
+      $job.requested = $true
     } elseif ($uri.Scheme -in 'http', 'https') {
-      $handler = New-Object Net.Http.HttpClientHandler
       # Follow redirects, unless the redirect itself is what is expected.
-      $handler.AllowAutoRedirect = -not ($job.expected | Where-Object { $_ -ge 300 -and $_ -lt 400 })
-      $job.client = New-Object Net.Http.HttpClient $handler
-      $job.client.DefaultRequestHeaders.UserAgent.ParseAdd('zebar-health-check')
-      $job.task = $job.client.GetAsync($uri, [Net.Http.HttpCompletionOption]::ResponseHeadersRead)
+      $job.redirects = -not ($job.expected | Where-Object { $_ -ge 300 -and $_ -lt 400 })
+      $request = @(
+        "url = `"$(Get-CurlUrl $uri)`""
+        'output = "NUL"'
+        'silent'
+        'globoff'
+        'ssl-revoke-best-effort'
+        'user-agent = "zebar-health-check"'
+        "max-time = $timeout"
+        "write-out = `"$($requests.Count)\t%{http_code}\t%{exitcode}\t%{time_total}\t%{errormsg}\n`""
+        if ($job.redirects) { 'location' }
+      ) -join "`n"
+      $job.request = $requests.Count
+      $requests += $request
+      $job.requested = $true
     } else {
       $job.detail = 'Use an http://, https:// or tcp://host:port address'
     }
@@ -132,37 +153,90 @@ $jobs = @(foreach ($check in $checks) {
   $job
 })
 
-$pending = @($jobs | Where-Object { $_.task })
+# One curl process makes all requests. They are passed as input instead of arguments,
+# which are visible to other programs.
+if ($requests) {
+  # Without this, .NET can start the input with a byte order mark.
+  [Console]::InputEncoding = $utf8
+  $start = New-Object Diagnostics.ProcessStartInfo $curlPath, '-q --parallel --parallel-immediate --parallel-max 100 --config -'
+  $start.UseShellExecute = $false
+  $start.CreateNoWindow = $true
+  $start.RedirectStandardInput = $true
+  $start.RedirectStandardOutput = $true
+  $start.StandardOutputEncoding = $utf8
+  $curl = [Diagnostics.Process]::Start($start)
+  $curlOutput = $curl.StandardOutput.ReadToEndAsync()
+  $curl.StandardInput.Write(($requests -join "`nnext`n") + "`n")
+  $curl.StandardInput.Close()
+}
+
+$pending = @($jobs | Where-Object { $_.lookup })
 while ($pending) {
   foreach ($job in $pending) {
-    if ($job.task.IsCompleted) {
+    if (-not $job.connections -and $job.lookup.Status -eq 'RanToCompletion') {
+      $job.connections = @(foreach ($address in $job.lookup.Result) {
+        $client = New-Object Net.Sockets.TcpClient $address.AddressFamily
+        @{ client = $client; task = $client.ConnectAsync($address, $job.port) }
+      })
+    }
+    $tasks = @($job.connections | Where-Object { $_ } | ForEach-Object { $_.task })
+    if ($tasks | Where-Object { $_.Status -eq 'RanToCompletion' }) {
       $job.timer.Stop()
-      if ($job.task.IsFaulted) {
-        $job.detail = Get-Reason $job.task.Exception
-      } elseif ($job.client -is [Net.Sockets.TcpClient]) {
-        $job.answered = $true
-        $job.healthy = $true
-        $job.detail = 'Connected'
-      } else {
-        $job.answered = $true
-        $status = [int]$job.task.Result.StatusCode
-        $job.healthy = if ($job.expected) { $job.expected -contains $status } else { $status -ge 200 -and $status -lt 300 }
-        $job.detail = "HTTP $status"
-        if ($job.expected -and -not $job.healthy) { $job.detail += ", expected $($job.expected -join ' or ')" }
-      }
+      $job.answered = $true
+      $job.healthy = $true
+      $job.detail = 'Connected'
+    } elseif ($job.lookup.IsFaulted) {
+      $job.timer.Stop()
+      $job.detail = Get-Reason $job.lookup.Exception
+    } elseif ($tasks -and -not ($tasks | Where-Object { -not $_.IsFaulted })) {
+      $job.timer.Stop()
+      $job.detail = Get-Reason $tasks[0].Exception
     } elseif ($job.timer.Elapsed.TotalSeconds -ge $timeout) {
       $job.timer.Stop()
       $job.detail = "No response within $timeout s"
     }
+    if (-not $job.timer.IsRunning) {
+      $job.milliseconds = [int]$job.timer.ElapsedMilliseconds
+      # Also cancels the connections that are still being made.
+      $job.connections | Where-Object { $_ } | ForEach-Object { $_.client.Dispose() }
+    }
   }
-  # Also cancels the requests that timed out.
-  $pending | Where-Object { -not $_.timer.IsRunning } | ForEach-Object { $_.client.Dispose() }
   $pending = @($pending | Where-Object { $_.timer.IsRunning })
   if ($pending) { Start-Sleep -Milliseconds 15 }
 }
 
+if ($requests) {
+  $responses = @{}
+  foreach ($line in $curlOutput.Result -split "`n") {
+    $fields = $line.Trim() -split "`t", 5
+    if ($fields.Count -ge 4) { $responses[[int]$fields[0]] = $fields }
+  }
+  foreach ($job in $jobs | Where-Object { $null -ne $_.request }) {
+    $fields = $responses[$job.request]
+    if (-not $fields) {
+      $job.detail = 'curl could not make the request'
+      continue
+    }
+    $status = [int]$fields[1]
+    $exitCode = [int]$fields[2]
+    $job.milliseconds = [int]([double]::Parse($fields[3], [Globalization.CultureInfo]::InvariantCulture) * 1000)
+    # Only the status matters, so a body that fails or never ends is fine. A redirect
+    # that couldn't be followed isn't an answer.
+    $isUnfollowed = $exitCode -ne 0 -and $job.redirects -and $status -ge 300 -and $status -lt 400
+    if ($status -gt 0 -and -not $isUnfollowed) {
+      $job.answered = $true
+      $job.healthy = if ($job.expected) { $job.expected -contains $status } else { $status -ge 200 -and $status -lt 300 }
+      $job.detail = "HTTP $status"
+      if ($job.expected -and -not $job.healthy) { $job.detail += ", expected $($job.expected -join ' or ')" }
+    } elseif ($exitCode -eq 28) {
+      $job.detail = "No response within $timeout s"
+    } else {
+      $job.detail = if ($fields[4]) { $fields[4] } else { "curl error $exitCode" }
+    }
+  }
+}
 # Without a connection, no answer says nothing about the service itself.
-$unanswered = @($jobs | Where-Object { $_.task -and -not $_.answered -and $_.scope -ne 'pc' })
+$unanswered = @($jobs | Where-Object { $_.requested -and -not $_.answered -and $_.scope -ne 'pc' })
 if ($unanswered) {
   $hasNetwork = Test-Network
   $hasInternet = Test-Internet
@@ -185,7 +259,7 @@ $results = @(foreach ($job in $jobs) {
     healthy = [bool]$job.healthy
     unknown = $job.unknown
     detail = $job.detail
-    milliseconds = [int]$job.timer.ElapsedMilliseconds
+    milliseconds = $job.milliseconds
   }
 })
 Write-Result @{ checks = $results; intervalSeconds = $interval }

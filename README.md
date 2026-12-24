@@ -220,6 +220,10 @@ by hand; "Edit JSON" in the popup opens it. Changes are picked up at the next ch
 - `tcp://host:port` checks pass when something accepts the connection.
 - `intervalSeconds` is at least 10.
 
+Health checks and GitHub notifications use the `curl.exe` that comes with Windows, as it
+quickly falls back to IPv4 on networks where IPv6 doesn't work. Proxies set in Windows
+aren't used; set the `HTTPS_PROXY` environment variable instead.
+
 Without a connection, checks that get no answer are shown as "Not checked" instead
 of unhealthy, and are tried again every few seconds:
 

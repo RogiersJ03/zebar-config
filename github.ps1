@@ -10,8 +10,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
 $tokenPath = Join-Path $HOME '.glzr\zebar-github-notifications-token.txt'
+$curlPath = Join-Path $env:SystemRoot 'System32\curl.exe'
+$utf8 = New-Object System.Text.UTF8Encoding $false
 $api = 'https://api.github.com/notifications'
 
 function Write-Result($result) {
@@ -19,14 +20,26 @@ function Write-Result($result) {
 }
 
 function Get-NotificationPage([string]$url) {
-  $response = Invoke-WebRequest $url -UseBasicParsing -TimeoutSec 20 -Headers @{
-    Authorization = "Bearer $token"
-    Accept = 'application/vnd.github+json'
-    'User-Agent' = 'zebar-widget'
-  }
-  $link = "$($response.Headers['Link'])"
+  # curl quickly falls back to IPv4 when IPv6 doesn't work, unlike Invoke-WebRequest.
+  # The token is passed as input, because arguments are visible to other programs.
+  $output = @(@"
+url = "$url"
+silent
+globoff
+ssl-revoke-best-effort
+max-time = 20
+user-agent = "zebar-widget"
+header = "Authorization: Bearer $token"
+header = "Accept: application/vnd.github+json"
+write-out = "\n%{http_code}\t%header{link}"
+"@ | & $curlPath -q --config -)
+  $exitCode = $LASTEXITCODE
+  $status, $link = "$($output[-1])" -split "`t", 2
+  $script:status = [int]$status
+  if ($exitCode -ne 0 -or $script:status -ne 200) { throw 'The request failed.' }
+  $content = $output[0..($output.Count - 2)] -join "`n"
   $next = $null
-  if ($link -match '<(https://api\.github\.com/[^>]+)>;\s*rel="next"') {
+  if ($link -match '<(https://api\.github\.com/[^>"\\]+)>;\s*rel="next"') {
     $next = $Matches[1]
   }
   $lastPage = $null
@@ -34,7 +47,7 @@ function Get-NotificationPage([string]$url) {
     $lastPage = [int]$Matches[1]
   }
   # Assigned first because Windows PowerShell emits a parsed array as one object.
-  $threads = ConvertFrom-Json $response.Content
+  $threads = ConvertFrom-Json $content
   $items = @(foreach ($thread in $threads) {
     [ordered]@{
       id = $thread.id
@@ -52,8 +65,9 @@ function Get-NotificationPage([string]$url) {
   @{ items = $items; next = $next; lastPage = $lastPage }
 }
 
-[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
-[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+[Console]::OutputEncoding = $utf8
+# Without this, .NET can start the input of curl with a byte order mark.
+[Console]::InputEncoding = $utf8
 
 if ($Action -eq 'save') {
   # Passed as an environment variable of this process only, because arguments are
@@ -73,11 +87,14 @@ if (-not (Test-Path $tokenPath)) {
 try {
   $secureToken = ConvertTo-SecureString (Get-Content $tokenPath -Raw).Trim()
   $token = (New-Object System.Net.NetworkCredential '', $secureToken).Password
+  # Anything else could add options to the config of curl.
+  if ($token -notmatch '\A[\w.-]+\z') { throw 'Not a token.' }
 } catch {
   Write-Result @{ error = 'bad-token' }
   return
 }
 
+$status = 0
 try {
   if ($Action -eq 'all') {
     $result = Get-NotificationPage "${api}?all=true&per_page=8&page=$Page"
@@ -96,10 +113,6 @@ try {
   }
   Write-Result @{ items = $items }
 } catch {
-  $status = 0
-  if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) {
-    $status = [int]$_.Exception.Response.StatusCode
-  }
   $code = switch ($status) {
     401 { 'bad-token' }
     403 { 'forbidden' }
